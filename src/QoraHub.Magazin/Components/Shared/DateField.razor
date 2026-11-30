@@ -1,0 +1,60 @@
+@* 1.13 R-REST-13-30: a date always as «24.11.2026», whatever the language of the browser — the browser date box showed
+   «mm/dd/yyyy» in an English Chrome. Typed: «24.11.2026», «24.11», «24/11/2026», «2026-11-24». The calendar button opens
+   the browser's own calendar. A wrong text keeps the old date and marks the box red. *@
+<span class="date-field">
+    <input class="input date-input @(_bad ? "input-error" : null)" inputmode="numeric" maxlength="10" placeholder="@L["Rest13.DatePlaceholder"]"
+           autocomplete="off" disabled="@Disabled" value="@Value?.ToString("dd.MM.yyyy")" @onchange="ChangeAsync" @attributes="Attrs" />
+    <span class="date-pick" title="@L["Rest13.Calendar"]">
+        <Icon Name="calendar" />
+        <input type="date" tabindex="-1" aria-hidden="true" disabled="@Disabled" value="@Value?.ToString("yyyy-MM-dd")"
+               onclick="try{this.showPicker()}catch(e){}" @onchange="PickAsync" />
+    </span>
+</span>
+
+@code {
+    [Parameter] public DateOnly? Value { get; set; }
+    [Parameter] public EventCallback<DateOnly?> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attrs { get; set; }
+    private bool _bad;
+
+    private async Task ChangeAsync(ChangeEventArgs e)
+    {
+        var text = e.Value?.ToString();
+        if (string.IsNullOrWhiteSpace(text)) { _bad = false; await SetAsync(null); return; }
+        if (TryParse(text, DateOnly.FromDateTime(DateTime.Today), out var d)) { _bad = false; await SetAsync(d); }
+        else _bad = true;
+    }
+
+    private async Task PickAsync(ChangeEventArgs e)
+    {
+        _bad = false;
+        await SetAsync(DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", out var d) ? d : null);
+    }
+
+    private async Task SetAsync(DateOnly? d)
+    {
+        Value = d;
+        await ValueChanged.InvokeAsync(d);
+    }
+
+    /// <summary>«24.11.2026», «24.11.26», «24.11» (this year), «24/11/2026», «24-11-2026», «2026-11-24».</summary>
+    public static bool TryParse(string? text, DateOnly today, out DateOnly date)
+    {
+        date = default;
+        var s = (text ?? "").Trim();
+        if (DateOnly.TryParseExact(s, "yyyy-MM-dd", out date)) return true;
+        var parts = s.Split('.', '/', '-', ' ', ',');
+        if (parts.Length is < 2 or > 3 || !int.TryParse(parts[0], out var day) || !int.TryParse(parts[1], out var month)) return false;
+        var year = today.Year;
+        if (parts.Length == 3)
+        {
+            if (!int.TryParse(parts[2], out year)) return false;
+            if (parts[2].Length == 2) year += 2000;
+            else if (parts[2].Length != 4) return false;
+        }
+        if (month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month)) return false;
+        date = new DateOnly(year, month, day);
+        return true;
+    }
+}

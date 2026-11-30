@@ -1,0 +1,161 @@
+@implements IDisposable
+@inject ShiftService Shifts
+@inject ActorService Actors
+@inject ClubSettingsService Club
+@inject NavigationManager Nav
+@inject TimeProvider Time
+@inject IJSRuntime JS
+@inject ThemeService Themes
+@inject ShiftGate Gate
+
+<header class="topbar">
+    <label for="nav-toggle" class="nav-burger" aria-label="Menu"><Icon Name="menu" /></label>
+    <div class="topbar-spacer"></div>
+    @if (_loaded)
+    {
+        @* R-CASH-17-5/9 (1.7): the same «в кассе» as on «Касса»; a click opens the window «Закрыть смену» / «Открыть смену» *@
+        @if (_shift is { } s)
+        {
+            var longShift = _now - s.Shift.OpenedAt > ShiftService.LongShift;
+            RenderFragment pill = @<text>
+                <span class="dot"></span><span class="strong">@L["Top.ShiftOpen"]</span>
+                <span class="sep"></span><span class="muted">@s.Shift.OpenedByName</span>
+                <span class="sep"></span><span class="@(longShift ? "text-warn strong" : "muted")" data-test="shift-duration">@Duration(_now - s.Shift.OpenedAt)</span>
+                @if (s.Totals is { } t)
+                {
+                    <span class="sep"></span><span class="text-accent strong" data-test="pill-till">@L["Cash17.InTill", Fmt.Money(s.Shift.OpeningCash + t.NetCash)]</span>
+                }
+            </text>;
+            if (_canClose)
+            {
+                <button type="button" class="shift-pill" data-test="shift-pill" title="@L["Shift.Close"]" @onclick="Gate.ShowWindow">@pill</button>
+            }
+            else
+            {
+                <a class="shift-pill" href="cash" data-test="shift-pill">@pill</a>
+            }
+        }
+        else if (_canOpen)
+        {
+            <button type="button" class="shift-pill closed" data-test="shift-pill" @onclick="Gate.ShowWindow"><span class="dot dot-warn"></span>@L["Shift.NotOpenTitle"]</button>
+        }
+        else
+        {
+            <a class="shift-pill closed" href="cash" data-test="shift-pill"><span class="dot dot-warn"></span>@L["Shift.NotOpenTitle"]</a>
+        }
+    }
+    @* R-THEME (0.26): «тёмная / светлая», remembered for this employee *@
+    <button type="button" class="icon-btn theme-toggle" title="@(_theme == ThemeService.Light ? L["Top.ThemeDark"] : L["Top.ThemeLight"])" @onclick="ToggleThemeAsync">@(_theme == ThemeService.Light ? "☾" : "☀")</button>
+    <div class="segmented lang-switch">
+        @foreach (var (code, label) in Languages)
+        {
+            <a class="segment @(Current == code ? "active" : null)" href="@($"culture?c={code}&r={Uri.EscapeDataString(Nav.ToBaseRelativePath(Nav.Uri))}")" data-enhance-nav="false">@label</a>
+        }
+    </div>
+    <div class="user-chip">
+        <span class="avatar">@_initials</span>
+        <div>
+            <div class="user-name">@_name</div>
+            <div class="user-role">@(_owner ? L["Common.Owner"] : L["Common.Employee"])</div>
+        </div>
+        <form method="post" action="logout" data-enhance="false">
+            <button class="icon-btn" title="@L["Nav.Logout"]" type="submit"><Icon Name="logout" /></button>
+        </form>
+    </div>
+</header>
+
+@code {
+    private (ShiftDto Shift, ShiftTotals? Totals)? _shift;
+    private string _name = "", _initials = "";
+    private bool _owner, _loaded, _themeLoaded, _themeApplied;
+    private string _theme = ThemeService.Dark;
+    private DateTimeOffset _now;
+    private bool _canOpen, _canClose;
+    private Guid? _closeCheckedFor;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        Gate.Changed += OnShiftChanged; // R-SIMPLE-5: «Смена открыта» right after opening, not 10 s later
+        var actor = (await Actors.TryGetAsync()).Actor;
+        _name = actor?.DisplayName ?? "";
+        _initials = string.Concat(_name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+        _owner = actor?.IsOwner == true;
+        _canOpen = actor?.Has(Permissions.ShiftsOperate) == true;
+        try { if (actor is not null) { _theme = await Themes.GetAsync(); _themeLoaded = true; } } catch (Exception) { /* dark */ }
+        await LoadAsync(actor);
+        if (_disposed) return; // audit 2026-10-03: the page was left during the first load — no timer
+        _timer = new Timer(_ => InvokeAsync(async () => { if (_disposed) return; await LoadAsync((await Actors.TryGetAsync()).Actor); StateHasChanged(); }),
+            null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+    }
+
+    /// <summary>The employee's theme on this browser too (a new PC or phone gets it at the first page).
+    /// Only once it is read: the very first render comes before that and would put the default (dark) on the page.</summary>
+    private async Task ApplyThemeAsync()
+    {
+        if (_themeApplied || !_themeLoaded) return;
+        _themeApplied = true;
+        try { await JS.InvokeVoidAsync("qorahub.theme", _theme); } catch (Exception) { /* the page is gone */ }
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        _theme = _theme == ThemeService.Light ? ThemeService.Dark : ThemeService.Light;
+        try { await JS.InvokeVoidAsync("qorahub.theme", _theme); } catch (Exception) { /* the page is gone */ }
+        await Themes.SetAsync(_theme);
+    }
+
+    private void OnShiftChanged() => _ = InvokeAsync(async () => { if (_disposed) return; await LoadAsync((await Actors.TryGetAsync()).Actor); StateHasChanged(); });
+
+    private async Task LoadAsync(Actor? actor)
+    {
+        _now = Time.GetUtcNow();
+        try
+        {
+            if (actor?.Has(Permissions.FinanceView) == true || actor?.Has(Permissions.ShiftsOperate) == true)
+            {
+                var open = await Shifts.GetOpenWithTotalsAsync();
+                _shift = open is { } o ? (o.Shift, o.Totals) : null;
+            }
+            else
+            {
+                var s = await Shifts.GetOpenAsync();
+                _shift = s is null ? null : (s, null);
+            }
+        }
+        catch (QoraHub.Magazin.Infrastructure.DomainException) { _shift = null; }
+        catch (Exception) { /* audit 2026-10-03: a short DB outage keeps the old state instead of breaking the page */ }
+        try
+        {
+            // R-SHIFT-8: only the shift's opener or the owner may close it — the others keep the link to «Касса»
+            var id = _shift?.Shift.Id;
+            if (id != _closeCheckedFor) { _canClose = id is not null && _canOpen && await Shifts.CanCloseOpenShiftAsync(); _closeCheckedFor = id; }
+        }
+        catch (Exception) { /* audit 2026-10-03: a short DB outage keeps the old state instead of breaking the page */ }
+        _loaded = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await ApplyThemeAsync();
+    }
+
+    private static string Duration(TimeSpan t) => Fmt.Short(t);
+
+    // The RU/UZ links carry the current page: rebuild them after in-app navigation (found by the Phase 12 e2e test).
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    private bool _disposed;
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Nav.LocationChanged -= OnLocationChanged;
+        Gate.Changed -= OnShiftChanged;
+        _timer?.Dispose();
+    }
+
+    private static readonly (string Code, string Label)[] Languages = [("ru", "RU"), ("uz", "UZ")];
+    private static string Current => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+}

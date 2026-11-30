@@ -1,0 +1,38 @@
+@* R-ADMIN-EASY-7 (0.93) / R-CASH-17-9 (1.7): count the till by banknotes — the sum is filled in by itself.
+   Used by the windows «Открыть смену» and «Закрыть смену». The counts live in the parent's dictionary. *@
+<details class="panel-more" data-test="count-notes" open="@Open">
+    <summary>@L["Notes.Count"]</summary>
+    <div class="notes-grid">
+        @foreach (var n in Notes)
+        {
+            var note = n;
+            <label><span>@Fmt.Money(note) ×</span><input class="input" inputmode="numeric" data-test="note-@note" value="@Value(note)" @oninput="e => SetAsync(note, e.Value?.ToString())" /></label>
+        }
+    </div>
+    <div class="muted small" data-test="notes-sum">@L["Cash17.NotesSum", Fmt.Money(Sum(Counts))]</div>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public long[] Notes { get; set; } = [];
+    [Parameter, EditorRequired] public Dictionary<long, int> Counts { get; set; } = [];
+    [Parameter] public EventCallback<long> SumChanged { get; set; }
+    [Parameter] public bool Open { get; set; }
+
+    public static long Sum(Dictionary<long, int> counts) => counts.Sum(kv => kv.Key * kv.Value);
+
+    /// <summary>«200 000×3, 50 000×1» for the shift's comment; null when nothing was counted by notes.</summary>
+    public static string? Describe(Dictionary<long, int> counts)
+    {
+        var used = counts.Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Key).ToList();
+        return used.Count == 0 ? null : string.Join(", ", used.Select(kv => $"{Fmt.Money(kv.Key)}×{kv.Value}"));
+    }
+
+    private string Value(long note) => Counts.GetValueOrDefault(note) is > 0 and var q ? q.ToString() : "";
+
+    private Task SetAsync(long note, string? text)
+    {
+        var digits = new string((text ?? "").Where(char.IsAsciiDigit).ToArray());
+        Counts[note] = digits.Length is > 0 and <= 6 ? int.Parse(digits) : 0;
+        return SumChanged.InvokeAsync(Sum(Counts));
+    }
+}
