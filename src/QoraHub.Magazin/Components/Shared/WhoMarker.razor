@@ -1,0 +1,14 @@
+@inject ActorService Actors
+@* 1.15.2 R-ONE-LOGIN-TABS: one browser keeps one sign-in (a cookie for the whole site). When another employee signs in
+   in another tab, every tab of this browser becomes that employee. app.js compares this marker across the tabs and
+   tells the old tab plainly, instead of quietly showing the other name. *@
+@if (_actor is { } a)
+{
+    <span id="qh-me" hidden data-id="@a.EmployeeId" data-name="@a.DisplayName"
+          data-switched="@L["OneLogin.Switched"]" data-reload="@L["Common.Reload"]"></span>
+}
+
+@code {
+    private Actor? _actor;
+    protected override async Task OnInitializedAsync() => _actor = (await Actors.TryGetAsync()).Actor;
+}

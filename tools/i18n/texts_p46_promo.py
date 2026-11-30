@@ -1,0 +1,27 @@
+# 0.46 «живая» админка — «Акции» (PromotionsPage.razor)
+P = {
+    "Pr.Now": ("Сейчас скидка", "Hozir chegirma"),
+    "Pr.None": ("нет", "yo‘q"),
+    "Pr.NowSub": ("сейчас {0} · {1}", "hozir {0} · {1}"),
+    "Pr.Next": ("Следующая", "Keyingisi"),
+    "Pr.NoNext": ("включённых акций нет", "yoqilgan aksiya yo‘q"),
+    "Pr.Enabled": ("Акций включено", "Yoqilgan aksiyalar"),
+    "Pr.Off": ("выкл.", "o‘chiq"),
+    "Pr.GroupSub": ("от {0} мест · групповой запуск", "{0} joydan · guruhli ishga tushirish"),
+    "Pr.GroupOffSub": ("скидка 0% — не действует", "chegirma 0% — amal qilmaydi"),
+    "Pr.ForPlay": ("на время игры", "o‘yin vaqtiga"),
+    "Pr.TodayAt": ("сегодня {0}", "bugun {0}"),
+    "Pr.TomorrowAt": ("завтра {0}", "ertaga {0}"),
+    "Pr.AddOne": ("Добавить акцию", "Aksiya qo‘shish"),
+    "Pr.Tpl.Morning": ("Утро", "Tong"),
+    "Pr.Tpl.Night": ("Ночь будни", "Ish kunlari tuni"),
+    "Pr.Tpl.WeekendDay": ("Выходные днём", "Dam olish kunlari kunduzi"),
+    "Pr.GroupExample": ("Пример: {0} мест × «{1}»", "Misol: {0} joy × «{1}»"),
+    "Pr.GroupDiscount": ("скидка {0}%", "chegirma {0}%"),
+    "Pr.ToPay": ("к оплате", "to‘lov"),
+    "Pr.HowTitle": ("Как считается скидка", "Chegirma qanday hisoblanadi"),
+    "Pr.How1": ("Берём цену тарифа на момент покупки.", "Tarif narxi xarid paytidagi bo‘yicha olinadi."),
+    "Pr.How2": ("Из акции, уровня клиента и скидки группе берём одну — самую большую.", "Aksiya, mijoz darajasi va guruh chegirmasidan bittasi — eng kattasi olinadi."),
+    "Pr.How3": ("Округляем до 100 сум (поминутную цену — до 10 сум).", "100 so‘mgacha yaxlitlanadi (daqiqabay narx — 10 so‘mgacha)."),
+}
+DYN = ["Pr.Tpl.Morning", "Pr.Tpl.Night", "Pr.Tpl.WeekendDay"]

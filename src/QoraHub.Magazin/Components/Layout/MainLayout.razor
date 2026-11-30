@@ -1,0 +1,132 @@
+@inherits LayoutComponentBase
+@inject ActorService Actors
+@inject SetupService Setup
+@inject NavigationManager Nav
+
+<div class="app @(_sidebarHidden ? "sidebar-hidden" : null)">
+    @* 0.33 (phone): the menu is a drawer on a narrow screen — a hidden checkbox + labels, no script needed to open it *@
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-hidden="true" tabindex="-1" />
+    <label for="nav-toggle" class="nav-backdrop" aria-hidden="true"></label>
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-mark">Q</span>
+            <div>
+                <div class="brand-name">QoraHub Magazin</div>
+                <div class="brand-club">@_clubName</div>
+            </div>
+        </div>
+        @if (_actor is not null)
+        {
+            @* 0.42 (owner 2026-10-20): each group folds with ⌄; the group of the open page always stays open.
+               What is folded is kept in a cookie (app.js) so the server draws the menu the same way on the next page. *@
+            <nav class="nav">
+                <details class="nav-group" data-group="ops" open="@GroupOpen("ops")">
+                    <summary class="nav-section">@L["Nav.SectionOps"]<Icon Name="chevron" Class="nav-chevron" /></summary>
+                    <NavLink class="nav-item" href="" Match="NavLinkMatch.All"><Icon Name="dashboard" />@L["Nav.Dashboard"]</NavLink>
+                    @if (_actor.Has(Permissions.ShiftsOperate) || _actor.Has(Permissions.FinanceView))
+                    {
+                        <NavLink class="nav-item" href="cash"><Icon Name="wallet" />@L["Nav.Cash"]</NavLink>
+                    }
+                </details>
+                @if (_actor.Has(Permissions.StaffView) || _actor.IsOwner)
+                {
+                    <details class="nav-group" data-group="team" open="@GroupOpen("team")">
+                        <summary class="nav-section">@L["Nav.SectionTeam"]<Icon Name="chevron" Class="nav-chevron" /></summary>
+                        @if (_actor.Has(Permissions.StaffView))
+                        {
+                            <NavLink class="nav-item" href="staff"><Icon Name="staff" />@L["Nav.Staff"]</NavLink>
+                            <NavLink class="nav-item" href="roles"><Icon Name="shield" />@L["Nav.Roles"]</NavLink>
+                        }
+                        @if (_actor.IsOwner)
+                        {
+                            <NavLink class="nav-item" href="payroll"><Icon Name="wallet" />@L["Pay.Title"]</NavLink>
+                        }
+                    </details>
+                }
+                @if (_actor.Has(Permissions.SettingsManage))
+                {
+                    <details class="nav-group" data-group="settings" open="@GroupOpen("settings")">
+                        <summary class="nav-section">@L["Nav.SectionSettings"]<Icon Name="chevron" Class="nav-chevron" /></summary>
+                        <NavLink class="nav-item" href="settings"><Icon Name="settings" />@L["Nav.Settings"]</NavLink>
+                    </details>
+                }
+            </nav>
+            <div class="nav-lang">
+                @foreach (var (code, label) in new[] { ("ru", "RU"), ("uz", "UZ") })
+                {
+                    <a class="segment @(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == code ? "active" : null)" href="@($"culture?c={code}&r={Uri.EscapeDataString(Nav.ToBaseRelativePath(Nav.Uri))}")" data-enhance-nav="false">@label</a>
+                }
+            </div>
+            <div class="sidebar-footer"><span class="dot"></span>QoraHub Magazin @_version</div>
+        }
+    </aside>
+    <div class="main">
+        @if (_actor is not null)
+        {
+            <TopBar @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
+            <ShiftGateModal @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
+        }
+        <main class="content">
+            @Body
+        </main>
+    </div>
+</div>
+
+<WhoMarker />
+<div id="blazor-error-ui" data-nosnippet>
+    @L["Common.UnhandledError"]
+    <a href="." class="reload">@L["Common.Reload"]</a>
+    <span class="dismiss">✕</span>
+</div>
+
+@code {
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+    private Actor? _actor;
+    private bool _sidebarHidden;
+    private HashSet<string> _folded = [];
+
+    /// <summary>Which menu group a page belongs to (by the first part of its address).</summary>
+    private static readonly Dictionary<string, string> PageGroup = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [""] = "ops", ["cash"] = "ops",
+        ["staff"] = "team", ["roles"] = "team", ["payroll"] = "team",
+        ["settings"] = "settings",
+    };
+
+    private bool OnPage(string page) => string.Equals(Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Split('/')[0], page, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A group is open unless the person folded it — and the group of the open page is always open.</summary>
+    private bool GroupOpen(string group)
+    {
+        var page = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Split('/')[0];
+        return !_folded.Contains(group) || (PageGroup.TryGetValue(page, out var current) && current == group);
+    }
+    private string? _clubName;
+
+    /// <summary>R-ADMIN-DESIGN: a small number next to a menu item (nothing when 0).</summary>
+    private static RenderFragment Count(int n, bool warn = false) => b =>
+    {
+        if (n <= 0) return;
+        b.OpenElement(0, "span");
+        b.AddAttribute(1, "class", warn ? "nav-count warn" : "nav-count");
+        b.AddContent(2, n > 99 ? "99+" : n.ToString());
+        b.CloseElement();
+    };
+    private readonly string _version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (actor, mustChangePin) = await Actors.TryGetAsync();
+        if (mustChangePin)
+        {
+            Nav.NavigateTo("change-pin", forceLoad: true);
+            return;
+        }
+        _actor = actor;
+        // 0.42: the menu as this browser left it (cookies written by app.js)
+        var cookies = HttpContext?.Request.Cookies;
+        _sidebarHidden = cookies?["qh.sidebar"] == "hidden";
+        _folded = (cookies?["qh.nav"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        _clubName = (await Setup.GetLocalClubAsync())?.Name;
+    }
+}

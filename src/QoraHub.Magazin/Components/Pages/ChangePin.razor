@@ -1,0 +1,64 @@
+@page "/change-pin"
+@layout AuthLayout
+@attribute [Authorize]
+@using QoraHub.Magazin.Modules.Staff
+@inject StaffAuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>@L["ChangePin.Title"]</PageTitle>
+
+<h1 class="auth-title">@L["ChangePin.Title"]</h1>
+<p class="muted">@L["ChangePin.Intro"]</p>
+
+<ErrorBanner Message="@_error" />
+
+<EditForm Model="Input" FormName="change-pin" OnSubmit="SubmitAsync" method="post" class="form">
+    <label class="field">
+        <span>@L["ChangePin.Current"]</span>
+        <InputText type="password" maxlength="100" @bind-Value="Input.Current" class="input" autocomplete="current-password" />
+    </label>
+    <label class="field">
+        <span>@L["ChangePin.New"]</span>
+        <InputText type="password" maxlength="100" @bind-Value="Input.New" class="input" autocomplete="new-password" />
+    </label>
+    <label class="field">
+        <span>@L["Common.PinConfirm"]</span>
+        <InputText type="password" maxlength="100" @bind-Value="Input.Confirm" class="input" autocomplete="new-password" />
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">@L["ChangePin.Submit"]</button>
+</EditForm>
+<form method="post" action="logout" class="form-inline-center">
+    <button type="submit" class="btn btn-ghost btn-sm">@L["Nav.Logout"]</button>
+</form>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm(Name = "Input")] private PinInput? FormInput { get; set; }
+    private PinInput Input => FormInput ??= new();
+    private string? _error;
+
+    private async Task SubmitAsync()
+    {
+        var identity = QoraHubClaims.ToIdentity(HttpContext.User);
+        if (identity is null) { Nav.NavigateTo("login"); return; }
+        try
+        {
+            await Auth.ChangeOwnPinAsync(identity, Input.Current, Input.New, Input.Confirm);
+            // Re-login with the new PIN: issues a cookie with the new security stamp.
+            var login = await Auth.LoginAsync(identity.EmployeeId, Input.New);
+            await QoraHubClaims.SignInAsync(HttpContext, login);
+            Nav.NavigateTo("./");
+        }
+        catch (Exception ex)
+        {
+            _error = UiErrors.Message(L, ex);
+        }
+    }
+
+    private sealed class PinInput
+    {
+        public string? Current { get; set; }
+        public string? New { get; set; }
+        public string? Confirm { get; set; }
+    }
+}

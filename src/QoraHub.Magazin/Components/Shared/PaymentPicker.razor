@@ -1,0 +1,13 @@
+@* Segmented choice of a payment method. Only the allowed methods are shown. *@
+<div class="segmented" role="radiogroup">
+    @foreach (var m in Allowed)
+    {
+        <button type="button" class="segment @(m == Value ? "active" : null)" role="radio" aria-checked="@(m == Value)"
+                @onclick="() => ValueChanged.InvokeAsync(m)">@L["Pay." + m]</button>
+    }
+</div>
+@code {
+    [Parameter] public PaymentMethod Value { get; set; }
+    [Parameter] public EventCallback<PaymentMethod> ValueChanged { get; set; }
+    [Parameter] public IReadOnlyList<PaymentMethod> Allowed { get; set; } = [PaymentMethod.Cash, PaymentMethod.Card];
+}

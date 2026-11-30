@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="@System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    @* The light theme before anything is drawn (no dark flash) *@
+    <script>try { if (localStorage.getItem("qorahub.theme") === "light") document.documentElement.setAttribute("data-theme", "light"); } catch (e) { }</script>
+    <link rel="manifest" href="manifest.json" />
+    <meta name="theme-color" content="#0f1115" />
+    <meta name="apple-mobile-web-app-title" content="QoraHub Magazin" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <ResourcePreloader />
+    @* The fonts come from this PC itself — a page never waits for the internet *@
+    <link rel="stylesheet" href="@Assets["fonts.css"]" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["QoraHub.Magazin.styles.css"]" />
+    <ImportMap />
+    <HeadOutlet />
+</head>
+<body data-server-now="@Fmt.UnixMs(Time.GetUtcNow())">
+    <Routes />
+    <ReconnectModal />
+    <script src="@Assets["app.js"]"></script>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+</html>
+
+@code {
+    [Inject] private TimeProvider Time { get; set; } = default!;
+}

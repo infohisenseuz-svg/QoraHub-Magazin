@@ -1,0 +1,57 @@
+@* 0.74 R-PAY-SPLIT: «Тип оплаты» with «Раздельная». The admin types the cash, the card is the rest of the total by itself;
+   the card can be corrected too — then the cash is the rest. The two fields are shown only for «Раздельная». *@
+<PaymentPicker Value="Method" ValueChanged="SetMethodAsync" Allowed="WithSplit" />
+@if (Method == PaymentMethod.Split)
+{
+    <div class="pay-split" data-test="split-pay">
+        <label>
+            <span>@L["Split.Cash"]</span>
+            <input class="input" inputmode="numeric" data-test="split-cash" value="@Cash" @oninput="e => SetCashAsync(Parse(e.Value))" />
+        </label>
+        <label>
+            <span>@L["Split.Card"]</span>
+            <input class="input pay-split-auto" inputmode="numeric" data-test="split-card" value="@Math.Max(0, Total - Cash)" @oninput="e => SetCashAsync(Total - Parse(e.Value))" />
+        </label>
+    </div>
+    @if (!IsValid(Method, Cash, Total))
+    {
+        <p class="text-warn small" data-test="split-too-much">@L["Split.TooMuch", Fmt.Money(Total)]</p>
+    }
+    else
+    {
+        <p class="muted small" data-test="split-sum">@L["Split.Sum", Fmt.Money(Cash), Fmt.Money(Total - Cash), Fmt.Money(Total)]</p>
+    }
+}
+@code {
+    [Parameter] public PaymentMethod Method { get; set; }
+    [Parameter] public EventCallback<PaymentMethod> MethodChanged { get; set; }
+    /// <summary>The cash part with «Раздельная» (the card part = Total − Cash).</summary>
+    [Parameter] public long Cash { get; set; }
+    [Parameter] public EventCallback<long> CashChanged { get; set; }
+    /// <summary>What is paid now (the tariff price, or the bill of the PCs).</summary>
+    [Parameter] public long Total { get; set; }
+    /// <summary>The usual methods; «Раздельная» is added when both cash and card are there.</summary>
+    [Parameter] public IReadOnlyList<PaymentMethod> Allowed { get; set; } = [PaymentMethod.Cash, PaymentMethod.Card];
+
+    /// <summary>The cash part fits into the total (0…total). Other methods are always fine here.</summary>
+    public static bool IsValid(PaymentMethod method, long cash, long total) => method != PaymentMethod.Split || (cash >= 0 && cash <= total);
+
+    private IReadOnlyList<PaymentMethod> WithSplit => Allowed.Contains(PaymentMethod.Cash) && Allowed.Contains(PaymentMethod.Card)
+        ? [.. Allowed, PaymentMethod.Split] : Allowed;
+
+    private async Task SetMethodAsync(PaymentMethod m)
+    {
+        await MethodChanged.InvokeAsync(m);
+        if (m == PaymentMethod.Split) await CashChanged.InvokeAsync(0);
+    }
+
+    private Task SetCashAsync(long cash) => CashChanged.InvokeAsync(cash);
+
+    /// <summary>Only the digits count («10 000», «10.000» → 10000); an empty field is 0.</summary>
+    private static long Parse(object? value)
+    {
+        var digits = new string((value?.ToString() ?? "").Where(char.IsAsciiDigit).ToArray());
+        if (digits.Length == 0) return 0;
+        return digits.Length > 12 ? long.MaxValue / 4 : long.Parse(digits);
+    }
+}

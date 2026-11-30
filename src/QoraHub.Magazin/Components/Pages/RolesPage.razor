@@ -1,0 +1,337 @@
+@page "/roles"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using QoraHub.Magazin.Modules.Staff
+@inject RoleService Roles
+@inject EmployeeService Employees
+@inject ActorService Actors
+@inject ILogger<RolesPage> Log
+
+<PageTitle>@L["Nav.Roles"]</PageTitle>
+
+@* 0.46 R-ADMIN-LIVE (picture roli_zhivoy): the roles on the left, the rights of the chosen role in cards with switches on the right;
+   «Сравнить все» is the old table of every right of every role (R-ADMIN-DESIGN 0.22).
+   The rules did not change: only the owner changes roles, the owner's role (a system role) cannot be changed,
+   a switch only marks the role as changed — «Сохранить» saves every changed role, «Отменить» puts them back. *@
+<div class="rl">
+<header class="page-header">
+    <div>
+        <h1>@L["Nav.Roles"]</h1>
+        <div class="page-sub">@L["Roles.Live.Sub"]</div>
+    </div>
+    <div class="page-actions">
+        <div class="segmented">
+            <button class="segment @(_compare ? null : "active")" @onclick="() => _compare = false">@L["Roles.Live.ByRole"]</button>
+            <button class="segment @(_compare ? "active" : null)" @onclick="() => _compare = true">@L["Roles.Live.Compare"]</button>
+        </div>
+        @if (_isOwner)
+        {
+            <button class="btn btn-ghost" @onclick="NewRole"><Icon Name="plus" />@L["Roles.Add"]</button>
+        }
+    </div>
+</header>
+
+<ErrorBanner Message="@_error" />
+@if (_notice is not null) { <div class="alert alert-success">@_notice</div> }
+@if (!_isOwner) { <p class="muted">@L["Roles.OwnerOnlyHint"]</p> }
+
+@if (_editing is { } ed)
+{
+    <section class="card form-card">
+        <div class="form-grid">
+            <label class="field"><span>@L["Roles.Name"]</span><input class="input" @bind="_name" /></label>
+        </div>
+        <div class="actions">
+            <button class="btn btn-primary" disabled="@_busy" @onclick="SaveNameAsync">@L["Common.Save"]</button>
+            @if (ed != Guid.Empty && !_askArchive) { <button class="btn btn-danger-ghost" disabled="@_busy" data-test="role-delete" @onclick="() => _askArchive = true">@L["Roles.Archive"]</button> }
+            <button class="btn btn-ghost" @onclick="() => { _editing = null; _askArchive = false; }">@L["Common.Cancel"]</button>
+        </div>
+        @* 1.13 R-REST-13-14: «Удалить роль» asks first *@
+        @if (ed != Guid.Empty && _askArchive)
+        {
+            <div class="alert alert-warn row-between" data-test="role-delete-ask">
+                <span>@L["Rest13.RoleDeleteAsk", _roles.FirstOrDefault(x => x.Id == ed)?.Name ?? _name]</span>
+                <span class="row" style="gap:8px">
+                    <button class="btn btn-danger btn-sm" disabled="@_busy" data-test="role-delete-go" @onclick="() => ArchiveAsync(ed)">@L["Games11.DeleteGo"]</button>
+                    <button class="btn btn-ghost btn-sm" @onclick="() => _askArchive = false">@L["Book18.Keep"]</button>
+                </span>
+            </div>
+        }
+    </section>
+}
+
+@if (_compare)
+{
+    <section class="card table-card">
+        @* 0.45: the table scrolls inside the card, so the role names stay visible at the top *@
+        <div class="perm-scroll">
+            <table class="table perm-matrix">
+                <thead>
+                    <tr>
+                        <th>@L["Roles.Right"]</th>
+                        @foreach (var r in _roles)
+                        {
+                            <th class="c">
+                                @if (_isOwner && !r.IsSystem)
+                                {
+                                    <button class="btn btn-ghost btn-sm" title="@L["Roles.Rename"]" @onclick="() => Edit(r)">@r.Name @(_dirty.Contains(r.Id) ? "•" : "")</button>
+                                }
+                                else { <span>@r.Name</span> }
+                                <div class="muted small" style="text-transform:none;letter-spacing:0">@L["Roles.EmployeeCount", r.EmployeeCount]</div>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var group in Shown.GroupBy(p => p.Split('.')[0]))
+                    {
+                        <tr class="group"><td colspan="@(_roles.Count + 1)">@L["PermGroup." + group.Key]</td></tr>
+                        @foreach (var p in group)
+                        {
+                            <tr>
+                                <td>@L["Perm." + p]</td>
+                                @foreach (var r in _roles)
+                                {
+                                    var locked = !_isOwner || r.IsSystem;
+                                    <td class="c"><input type="checkbox" checked="@Has(r, p)" disabled="@locked" aria-label="@r.Name: @L["Perm." + p]"
+                                                         @onchange="args => Toggle(r, p, (bool)args.Value!)" /></td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+else if (Selected is { } sel)
+{
+    <div class="rl-cols">
+        <aside class="rl-list">
+            @foreach (var r in _roles)
+            {
+                var have = Count(r);
+                var people = _people.GetValueOrDefault(r.Id) ?? [];
+                <button class="rl-role @(r.Id == sel.Id ? "on" : null) @(r.IsOwner ? "owner" : null)" @onclick="() => Select(r)">
+                    <span class="rl-role-top">
+                        <span class="rl-ico"><Icon Name="@(r.IsOwner ? "key" : "shield")" /></span>
+                        <span class="grow">
+                            <b>@r.Name@(_dirty.Contains(r.Id) ? " •" : "")</b>
+                            <small>@(r.IsOwner ? L["Roles.Live.OwnerSub"] : L["Roles.Live.RightsOf", have, Shown.Count])</small>
+                        </span>
+                        @if (r.IsSystem) { <span class="rl-lock"><Icon Name="lock" /></span> }
+                    </span>
+                    @if (!r.IsOwner)
+                    {
+                        <span class="rl-bar"><b style="width:@((have * 100.0 / Shown.Count).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></b></span>
+                    }
+                    <span class="rl-people">
+                        @if (people.Count == 0 && r.EmployeeCount == 0) { <span class="muted">@L["Roles.Live.NoStaff"]</span> }
+                        else if (people.Count == 0) { <span class="muted">@L["Roles.EmployeeCount", r.EmployeeCount]</span> }
+                        else
+                        {
+                            @foreach (var e in people.Take(5))
+                            {
+                                <span class="avatar avatar-sq rl-av av-@(Hue(e.DisplayName))" title="@e.DisplayName">@Initial(e.DisplayName)</span>
+                            }
+                            @if (people.Count == 1) { <span class="rl-name">@people[0].DisplayName</span> }
+                            @if (people.Count > 5) { <span class="muted small">+@(people.Count - 5)</span> }
+                        }
+                    </span>
+                </button>
+            }
+            @if (_isOwner)
+            {
+                <button class="rl-add" @onclick="NewRole"><Icon Name="plus" />@L["Roles.Add"]</button>
+            }
+        </aside>
+
+        <section class="rl-main">
+            <div class="rl-head">
+                <h2>@sel.Name</h2>
+                <span class="muted">· @L["Roles.EmployeeCount", sel.EmployeeCount] · @L["Roles.Live.RightsOf", Count(sel), Shown.Count]</span>
+                @if (_isOwner && !sel.IsSystem)
+                {
+                    <button class="btn btn-ghost btn-sm rl-rename" title="@L["Roles.Rename"]" @onclick="() => Edit(sel)"><Icon Name="edit" />@L["Roles.Live.RenameShort"]</button>
+                }
+            </div>
+            @if (sel.IsSystem) { <p class="muted rl-hint"><Icon Name="lock" /> @L["Roles.OwnerRoleHint"]</p> }
+            @{ var locked = !_isOwner || sel.IsSystem; }
+            <div class="rl-groups">
+                @foreach (var (key, icon, perms) in Groups)
+                {
+                    <section class="card rl-group">
+                        <div class="rl-group-head">
+                            <span class="rl-ico"><Icon Name="@icon" /></span>
+                            <h3>@L["Roles.Live.Group." + key]</h3>
+                            <span class="muted small">@L["Roles.Live.Of", perms.Count(p => Has(sel, p)), perms.Count]</span>
+                        </div>
+                        @foreach (var p in perms)
+                        {
+                            var on = Has(sel, p);
+                            <label class="rl-row @(locked ? "locked" : null) @(Changed(sel, p) ? "changed" : null)">
+                                <span class="grow">@L["Perm." + p]
+                                    @if (MoneyRights.Contains(p)) { <span class="tag warn">@L["Roles.Live.TagMoney"]</span> }
+                                    else if (ImportantRights.Contains(p)) { <span class="tag warn">@L["Roles.Live.TagImportant"]</span> }
+                                    @* R-SIMPLE-11 (0.94): one line on what a look-alike right allows *@
+                                    @if (L["PermHint." + p] is { ResourceNotFound: false } hint) { <small class="rl-hint" data-test="perm-hint">@hint</small> }
+                                </span>
+                                <span class="switch">
+                                    <input type="checkbox" checked="@on" disabled="@locked" aria-label="@sel.Name: @L["Perm." + p]"
+                                           @onchange="args => Toggle(sel, p, (bool)args.Value!)" />
+                                    <span class="switch-track"></span>
+                                </span>
+                            </label>
+                        }
+                    </section>
+                }
+            </div>
+        </section>
+    </div>
+}
+
+@if (_isOwner && _dirty.Count > 0)
+{
+    <div class="rl-save">
+        <Icon Name="alert" />
+        <b>@L["Roles.Live.Changed", ChangedCount()]</b>
+        @if (_last is { } last && _roles.Any(r => _dirty.Contains(r.Id)))
+        {
+            <span class="muted rl-last">· @(last.On ? L["Roles.Live.TurnedOn", L["Perm." + last.Permission]] : L["Roles.Live.TurnedOff", L["Perm." + last.Permission]])</span>
+        }
+        <span class="grow"></span>
+        <button class="btn btn-ghost" disabled="@_busy" @onclick="Revert">@L["Common.Cancel"]</button>
+        <button class="btn btn-primary" disabled="@_busy" @onclick="SaveAsync"><Icon Name="check" />@L["Roles.SaveN", _dirty.Count]</button>
+    </div>
+}
+</div>
+
+@code {
+    private static readonly IReadOnlyList<string> Shown = QoraHub.Contracts.Permissions.All;
+
+    // How the rights are grouped into cards (by the part before the dot); a right with an unknown part goes to «team».
+    private static readonly (string Key, string Icon, string[] Prefixes)[] GroupDefs =
+    [
+        ("sales", "cart", ["sales"]), ("customers", "users", ["customers", "debts"]),
+        ("stock", "box", ["products", "stock"]), ("money", "wallet", ["shifts", "finance", "expenses"]),
+        ("reports", "chart", ["reports"]), ("team", "staff", ["staff", "settings", "audit"]),
+    ];
+
+    private static readonly IReadOnlyList<(string Key, string Icon, IReadOnlyList<string> Perms)> Groups = GroupDefs
+        .Select(g => (g.Key, g.Icon, (IReadOnlyList<string>)Shown.Where(p => GroupOf(p) == g.Key).ToList()))
+        .Where(g => g.Item3.Count > 0).ToList();
+
+    private static string GroupOf(string p) =>
+        GroupDefs.FirstOrDefault(g => g.Prefixes.Contains(p.Split('.')[0])).Key ?? "team";
+
+    // Only a hint next to the name of a right; it changes nothing.
+    private static readonly HashSet<string> MoneyRights =
+    [
+        Permissions.SalesDiscount, Permissions.SalesReturn, Permissions.DebtsManage, Permissions.ProductsCosts,
+        Permissions.FinanceView, Permissions.FinanceAdjust, Permissions.ExpensesCreate, Permissions.StockWriteOff,
+    ];
+    private static readonly HashSet<string> ImportantRights =
+    [
+        Permissions.ProductsManage, Permissions.StaffManage, Permissions.SettingsManage,
+    ];
+
+    private IReadOnlyList<RoleDto> _roles = [];
+    private Dictionary<Guid, List<EmployeeDto>> _people = [];
+    private readonly Dictionary<Guid, HashSet<string>> _perms = [];
+    private readonly HashSet<Guid> _dirty = [];
+    private bool _isOwner, _busy, _compare, _askArchive;
+    private Guid? _selectedId;
+    private Guid? _editing; // Guid.Empty = a new role
+    private string _name = "";
+    private string? _error, _notice;
+    private (string Permission, bool On)? _last;
+
+    private RoleDto? Selected => _roles.FirstOrDefault(r => r.Id == _selectedId);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _isOwner = (await Actors.RequireAsync(Permissions.StaffView)).IsOwner;
+            _roles = await Roles.ListAsync();
+            _people = (await Employees.ListAsync()).GroupBy(e => e.RoleId).ToDictionary(g => g.Key, g => g.ToList());
+            _perms.Clear();
+            _dirty.Clear();
+            _last = null;
+            foreach (var r in _roles) _perms[r.Id] = r.Permissions.ToHashSet();
+            if (Selected is null) _selectedId = (_roles.FirstOrDefault(r => !r.IsOwner) ?? _roles.FirstOrDefault())?.Id;
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+    }
+
+    private bool Has(RoleDto r, string p) => r.IsOwner || _perms.TryGetValue(r.Id, out var set) && set.Contains(p);
+
+    private int Count(RoleDto r) => Shown.Count(p => Has(r, p));
+
+    private bool Changed(RoleDto r, string p) => _dirty.Contains(r.Id) && Has(r, p) != r.Permissions.Contains(p);
+
+    private int ChangedCount() =>
+        _roles.Where(r => _dirty.Contains(r.Id)).Sum(r => _perms[r.Id].Except(r.Permissions).Count() + r.Permissions.Except(_perms[r.Id]).Count());
+
+    private void Select(RoleDto r) { _selectedId = r.Id; _notice = null; }
+
+    private void Toggle(RoleDto r, string p, bool on)
+    {
+        var set = _perms[r.Id];
+        if (on) set.Add(p); else set.Remove(p);
+        if (set.SetEquals(r.Permissions)) _dirty.Remove(r.Id); else _dirty.Add(r.Id);
+        _last = (p, on);
+        _notice = null;
+    }
+
+    private void Revert()
+    {
+        foreach (var r in _roles) _perms[r.Id] = r.Permissions.ToHashSet();
+        _dirty.Clear();
+        _last = null;
+    }
+
+    private void NewRole() { _editing = Guid.Empty; _name = ""; _askArchive = false; }
+
+    private void Edit(RoleDto r) { _editing = r.Id; _name = r.Name; _askArchive = false; }
+
+    private async Task SaveAsync()
+    {
+        await RunAsync(async () =>
+        {
+            foreach (var r in _roles.Where(r => _dirty.Contains(r.Id)))
+                await Roles.UpdateAsync(r.Id, r.Name, _perms[r.Id]);
+            _notice = L["Common.Saved"];
+        });
+    }
+
+    private async Task SaveNameAsync()
+    {
+        await RunAsync(async () =>
+        {
+            if (_editing == Guid.Empty) _selectedId = await Roles.CreateAsync(_name, []);
+            else if (_editing is { } id && _roles.FirstOrDefault(r => r.Id == id) is { } r) await Roles.UpdateAsync(id, _name, _perms[id]);
+            _editing = null;
+        });
+    }
+
+    private async Task ArchiveAsync(Guid id)
+    {
+        await RunAsync(async () => { _askArchive = false; await Roles.ArchiveAsync(id); _editing = null; });
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        _error = null;
+        try { await action(); await LoadAsync(); }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        finally { _busy = false; }
+    }
+
+    private static string Initial(string name) => string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()[..1].ToUpperInvariant();
+
+    private static int Hue(string name) => (int)((uint)name.Aggregate(17, (h, c) => h * 31 + c) % 6);
+}
