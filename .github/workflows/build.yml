@@ -1,0 +1,46 @@
+# Every PR: texts → build → tests. Every merge into main: the same, then the Windows installer is published as a GitHub Release
+# (tag vX.Y.Z from Directory.Build.props). The shop takes the installer from the Releases page — nobody builds anything by hand.
+name: build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Texts, build, tests
+        run: bash tools/build/build_all.sh
+
+      - name: Installer (zip)
+        if: github.event_name != 'pull_request'
+        run: bash tools/build/publish.sh
+
+      - name: GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::warning::Release $tag already exists — raise <Version> in Directory.Build.props to publish a new one."
+            exit 0
+          fi
+          gh release create "$tag" "dist/QoraHubMagazin-$version.zip" \
+            --target "$GITHUB_SHA" --title "QoraHub Magazin $version" \
+            --notes "Установщик для Windows: скачать zip ниже → распаковать → INSTALL.cmd (запустить от администратора). База обновится сама, перед этим программа сделает резервную копию. Что изменилось — docs/STAGES.md."
