@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using QoraHub.Magazin.Modules.Clubs;
 using QoraHub.Magazin.Modules.Finance;
+using QoraHub.Magazin.Modules.Sales;
 using QoraHub.Magazin.Modules.Shifts;
 using QoraHub.Magazin.Modules.Staff;
 using Microsoft.EntityFrameworkCore;
@@ -23,12 +24,20 @@ public sealed class QoraHubDbContext(DbContextOptions<QoraHubDbContext> options,
     public DbSet<Shift> Shifts => Set<Shift>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
     public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<Sale> Sales => Set<Sale>();
+    public DbSet<SaleLine> SaleLines => Set<SaleLine>();
+    public DbSet<SaleReturn> SaleReturns => Set<SaleReturn>();
+    public DbSet<SaleReturnLine> SaleReturnLines => Set<SaleReturnLine>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder c)
     {
         // Enums as readable text (DATABASE.md conventions).
         c.Properties<LedgerType>().HaveConversion<string>().HaveMaxLength(30);
         c.Properties<PaymentMethod>().HaveConversion<string>().HaveMaxLength(20);
+        c.Properties<ProductUnit>().HaveConversion<string>().HaveMaxLength(20);
+        c.Properties<StockMoveKind>().HaveConversion<string>().HaveMaxLength(20);
     }
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -126,6 +135,83 @@ public sealed class QoraHubDbContext(DbContextOptions<QoraHubDbContext> options,
             e.HasIndex(x => new { x.ClubId, x.ShiftId });
             e.HasIndex(x => new { x.ClubId, x.OccurredAt });
             e.HasIndex(x => x.OperationId);
+            e.HasOne<Sale>().WithMany().HasForeignKey(x => x.SaleId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SaleReturn>().WithMany().HasForeignKey(x => x.SaleReturnId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.SaleId);
+        });
+
+        // Stage 1: products, stock journal, receipts, returns.
+        b.Entity<Product>(e =>
+        {
+            e.ToTable("Products", t =>
+            {
+                t.HasCheckConstraint("CK_Products_Price", "\"Price\" >= 0 AND \"CostPrice\" >= 0");
+            });
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Code).HasMaxLength(50);
+            e.Property(x => x.Barcode).HasMaxLength(64);
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasIndex(x => new { x.ClubId, x.Barcode }).IsUnique().HasFilter("\"Barcode\" IS NOT NULL AND \"ArchivedAt\" IS NULL").HasDatabaseName("IX_Products_Club_Barcode");
+            e.HasIndex(x => new { x.ClubId, x.Code });
+            e.HasIndex(x => new { x.ClubId, x.Name });
+        });
+
+        b.Entity<StockMovement>(e =>
+        {
+            e.ToTable("StockMovements");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Comment).HasMaxLength(200);
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Sale>().WithMany().HasForeignKey(x => x.SaleId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SaleReturn>().WithMany().HasForeignKey(x => x.SaleReturnId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.ProductId, x.OccurredAt });
+        });
+
+        b.Entity<Sale>(e =>
+        {
+            e.ToTable("Sales", t => t.HasCheckConstraint("CK_Sales_Money",
+                "\"Total\" > 0 AND \"Discount\" >= 0 AND \"Total\" = \"Subtotal\" - \"Discount\" AND \"Total\" = \"CashAmount\" + \"CardAmount\" AND \"CashAmount\" >= 0 AND \"CardAmount\" >= 0"));
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasIndex(x => new { x.ClubId, x.Number }).IsUnique().HasDatabaseName("IX_Sales_Club_Number");
+            e.HasIndex(x => new { x.ClubId, x.OccurredAt });
+            e.HasIndex(x => x.ShiftId);
+            e.HasIndex(x => x.OperationId).IsUnique();
+            e.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.SaleId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<SaleLine>(e =>
+        {
+            e.ToTable("SaleLines", t => t.HasCheckConstraint("CK_SaleLines_Money",
+                "\"Qty\" > 0 AND \"Discount\" >= 0 AND \"Amount\" = \"Gross\" - \"Discount\" AND \"Amount\" >= 0"));
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.ProductId);
+        });
+
+        b.Entity<SaleReturn>(e =>
+        {
+            e.ToTable("SaleReturns", t => t.HasCheckConstraint("CK_SaleReturns_Amount", "\"Amount\" >= 0"));
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Reason).HasMaxLength(200);
+            e.HasOne<Sale>().WithMany().HasForeignKey(x => x.SaleId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.SaleReturnId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.SaleId);
+            e.HasIndex(x => new { x.ClubId, x.OccurredAt });
+            e.HasIndex(x => x.OperationId).IsUnique();
+        });
+
+        b.Entity<SaleReturnLine>(e =>
+        {
+            e.ToTable("SaleReturnLines", t => t.HasCheckConstraint("CK_SaleReturnLines_Qty", "\"Qty\" > 0 AND \"Amount\" >= 0"));
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasOne<SaleLine>().WithMany().HasForeignKey(x => x.SaleLineId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.SaleLineId);
         });
 
         b.Entity<ExpenseCategory>(e =>

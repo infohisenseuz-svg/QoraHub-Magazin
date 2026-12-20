@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/QoraHub.Magazin/QoraHub.Magazin.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QoraHub.Magazin.Tests/QoraHub.Magazin.Tests.csproj" />
+  </Folder>
 </Solution>

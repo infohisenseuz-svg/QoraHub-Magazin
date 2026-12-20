@@ -1805,3 +1805,41 @@ textarea.input.cfg-paths { height: auto; min-height: 84px; resize: vertical; }
     display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; font-weight: 700; font-size: 14px;
     background: var(--surface); border: 1px solid rgba(245, 158, 11, .6); box-shadow: 0 12px 36px rgba(0, 0, 0, .45); color: var(--text); }
 .one-login-bar span { flex: 1; }
+
+/* ---------- Stage 1: till, products, receipts ---------- */
+.table tr.clickable { cursor: pointer; }
+.table tr.clickable:hover td { background: var(--surface-2); }
+.sell-layout { grid-template-columns: minmax(0, 1fr) 440px; }
+.sell-search { width: 100%; }
+.sell-search input { font-size: 16px; padding-top: 10px; padding-bottom: 10px; }
+.sell-results { margin-top: 12px; }
+.cart-line { flex-wrap: nowrap; }
+.cart-line .grow { min-width: 0; }
+.cart-line .strong { overflow: hidden; text-overflow: ellipsis; }
+.qty-input { width: 76px; text-align: right; }
+.qty-unit { min-width: 22px; }
+.cart .sumbox { display: flex; flex-direction: column; gap: 4px; }
+.cart .input-row { display: flex; gap: 8px; align-items: center; }
+.cart .input-row .input { flex: 1; }
+@media (max-width: 1100px) { .sell-layout { grid-template-columns: 1fr; } }
+
+.receipt-paper { background: #fff; color: #111; font: 13px/1.35 var(--mono); padding: 14px 12px; border-radius: 8px; max-width: 320px; margin: 0 auto; }
+.receipt-paper .rc-center { text-align: center; }
+.receipt-paper .rc-strong { font-weight: 700; font-size: 15px; }
+.receipt-paper .rc-note { white-space: pre-line; font-size: 12px; }
+.receipt-paper .rc-row { display: flex; justify-content: space-between; gap: 8px; }
+.receipt-paper .rc-sub { font-size: 12px; color: #333; }
+.receipt-paper .rc-item { margin-top: 4px; }
+.receipt-paper .rc-ret { color: #9a3412; }
+.receipt-paper .rc-total { font-weight: 800; font-size: 16px; margin: 4px 0; }
+.receipt-paper .rc-line { border-top: 1px dashed #999; margin: 6px 0; }
+
+/* Only the receipt goes to the printer: a receipt printer (58/80 mm) or A4 — the receipt keeps its narrow width. */
+@media print {
+    @page { margin: 4mm; }
+    html, body { background: #fff !important; }
+    body * { visibility: hidden !important; }
+    .receipt-print, .receipt-print * { visibility: visible !important; }
+    .receipt-print { position: absolute; left: 0; top: 0; max-width: 72mm; width: 100%; padding: 0; margin: 0; border-radius: 0; font-size: 12px; }
+    .modal-backdrop, .modal { background: none !important; box-shadow: none !important; border: 0 !important; }
+}

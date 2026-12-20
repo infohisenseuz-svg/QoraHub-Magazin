@@ -134,6 +134,10 @@ public static class ErrorCodes
     /// <summary>0.87 R-SHOP-TAB-6: a cancelled «оплата позже» session has goods on its bill — choose how they are paid.</summary>
     public const string TabPaymentRequired = "tab_payment_required";
     /// <summary>0.71 R-SHOP-BARCODE: the code is already on another product (Args: code, product).</summary>
+    /// <summary>Stage 1: the product's price changed after it was put in the cart — the cart shows the new price.</summary>
+    public const string PriceChanged = "price_changed";
+    /// <summary>Stage 1: more than was bought (minus what was already returned).</summary>
+    public const string ReturnTooMuch = "return_too_much";
     public const string BarcodeTaken = "barcode_taken";
     /// <summary>0.71 R-SHOP-BARCODE: not a barcode (3…48 latin letters / digits).</summary>
     public const string BarcodeInvalid = "barcode_invalid";

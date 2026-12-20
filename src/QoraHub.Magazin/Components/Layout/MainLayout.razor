@@ -23,6 +23,18 @@
                 <details class="nav-group" data-group="ops" open="@GroupOpen("ops")">
                     <summary class="nav-section">@L["Nav.SectionOps"]<Icon Name="chevron" Class="nav-chevron" /></summary>
                     <NavLink class="nav-item" href="" Match="NavLinkMatch.All"><Icon Name="dashboard" />@L["Nav.Dashboard"]</NavLink>
+                    @if (_actor.Has(Permissions.SalesSell))
+                    {
+                        <NavLink class="nav-item" href="sell" data-test="nav-sell"><Icon Name="cart" />@L["M1.Nav.Sell"]</NavLink>
+                    }
+                    @if (_actor.Has(Permissions.SalesSell) || _actor.Has(Permissions.FinanceView) || _actor.Has(Permissions.SalesReturn))
+                    {
+                        <NavLink class="nav-item" href="sales" data-test="nav-sales"><Icon Name="receipt" />@L["M1.Nav.Sales"]</NavLink>
+                    }
+                    @if (_actor.Has(Permissions.ProductsManage) || _actor.Has(Permissions.SalesSell))
+                    {
+                        <NavLink class="nav-item" href="products" data-test="nav-products"><Icon Name="box" />@L["M1.Nav.Products"]</NavLink>
+                    }
                     @if (_actor.Has(Permissions.ShiftsOperate) || _actor.Has(Permissions.FinanceView))
                     {
                         <NavLink class="nav-item" href="cash"><Icon Name="wallet" />@L["Nav.Cash"]</NavLink>
@@ -88,7 +100,7 @@
     /// <summary>Which menu group a page belongs to (by the first part of its address).</summary>
     private static readonly Dictionary<string, string> PageGroup = new(StringComparer.OrdinalIgnoreCase)
     {
-        [""] = "ops", ["cash"] = "ops",
+        [""] = "ops", ["cash"] = "ops", ["sell"] = "ops", ["sales"] = "ops", ["products"] = "ops",
         ["staff"] = "team", ["roles"] = "team", ["payroll"] = "team",
         ["settings"] = "settings",
     };

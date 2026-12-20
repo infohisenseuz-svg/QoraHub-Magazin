@@ -1,0 +1,253 @@
+@page "/sales"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using QoraHub.Magazin.Modules.Sales
+@inject SaleService Sales
+@inject ShiftService Shifts
+@inject ClubSettingsService Club
+@inject ActorService Actors
+@inject TimeProvider Time
+@inject IJSRuntime JS
+@inject ILogger<SalesPage> Log
+
+<PageTitle>@L["M1.Nav.Sales"]</PageTitle>
+
+<header class="page-header">
+    <div>
+        <h1>@L["M1.Nav.Sales"]</h1>
+        <div class="page-sub">@(_canFinance ? L["M1.Sales.SubDay"] : L["M1.Sales.SubShift"])</div>
+    </div>
+    <div class="page-actions">
+        @if (_canFinance) { <DateField Value="_day" ValueChanged="DayChangedAsync" data-test="sales-day" /> }
+        @if (_canSell) { <a class="btn btn-primary" href="sell"><Icon Name="cart" />@L["M1.Nav.Sell"]</a> }
+    </div>
+</header>
+
+@if (_open is null) { <ErrorBanner Message="@_error" /> }
+@if (_notice is not null) { <div class="alert alert-success" data-test="sales-notice">@_notice</div> }
+
+@if (_summary is { } s)
+{
+    <section class="kpi-row" data-test="sales-summary">
+        <div class="kpi"><div class="kpi-label">@L["M1.Sales.Receipts"]</div><div class="kpi-value">@s.Receipts</div></div>
+        <div class="kpi"><div class="kpi-label">@L["M1.Sales.Revenue"]</div><div class="kpi-value" data-test="sales-revenue">@Fmt.Money(s.Revenue)</div>
+            <div class="kpi-sub">@L["M1.Sales.RevenueSplit", Fmt.Money(s.Sales), Fmt.Money(s.Returns)]</div></div>
+        <div class="kpi"><div class="kpi-label">@L["M1.Sales.Discounts"]</div><div class="kpi-value">@Fmt.Money(s.Discounts)</div></div>
+        @if (s.Profit is { } pr)
+        {
+            <div class="kpi"><div class="kpi-label">@L["M1.Sales.Profit"]</div><div class="kpi-value text-ok" data-test="sales-profit">@Fmt.Money(pr)</div><div class="kpi-sub">@L["M1.Sales.ProfitHint"]</div></div>
+        }
+    </section>
+}
+
+<section class="card table-card">
+    <div class="table-toolbar">
+        <h2>@L["M1.Sales.List"]</h2>
+        <span class="grow"></span>
+        <label class="search"><Icon Name="search" /><input inputmode="numeric" placeholder="@L["M1.Sales.FindNumber"]" data-test="sales-number" @bind="_number" @onkeydown="NumberKeyAsync" /></label>
+    </div>
+    @if (_rows.Count == 0 && _loaded) { <p class="muted pad">@L["M1.Sales.None"]</p> }
+    <table class="table" data-test="sales-table">
+        <thead><tr><th>№</th><th>@L["Common.Time"]</th><th>@L["Cash.Employee"]</th><th>@L["Cash.Method"]</th><th class="num">@L["M1.Sales.Items"]</th><th class="num">@L["Common.Amount"]</th>
+            @if (_canCosts) { <th class="num">@L["M1.Sales.Profit"]</th> }</tr></thead>
+        <tbody>
+            @foreach (var r in _rows)
+            {
+                var row = r;
+                <tr class="clickable" data-test="sale-row" @onclick="() => OpenAsync(row.Id)">
+                    <td class="mono strong">@r.Number</td>
+                    <td class="mono muted">@Fmt.DateTime(r.OccurredAt, _tz)</td>
+                    <td class="muted">@r.EmployeeName</td>
+                    <td>@L["Pay." + r.Method]</td>
+                    <td class="num muted">@r.Items</td>
+                    <td class="num strong">@Fmt.Money(r.Total)@if (r.Returned > 0) { <div class="small text-warn">@L["M1.Sales.ReturnedSum", Fmt.Money(r.Returned)]</div> }</td>
+                    @if (_canCosts) { <td class="num text-ok">@(r.Profit is { } p ? Fmt.Money(p) : "")</td> }
+                </tr>
+            }
+        </tbody>
+    </table>
+</section>
+
+<Modal Visible="_open is not null && !_returning" VisibleChanged="v => { if (!v) _open = null; }" Title="@L["M1.Receipt.No", _open?.Number ?? 0]" IconName="receipt" Width="440">
+    <ChildContent>
+        @if (_open is { } o)
+        {
+            <ReceiptView R="o" StoreName="@_store" Note="@_note" TimeZone="@_tz" />
+            @foreach (var ret in o.Returns)
+            {
+                <div class="muted small">@L["M1.Return.Line", Fmt.DateTime(ret.OccurredAt, _tz), Fmt.Money(ret.Amount), L["Pay." + ret.Method], ret.EmployeeName ?? ""]@(ret.Reason is { } why ? " · " + why : "")</div>
+            }
+            @if (o.Profit is { } p) { <div class="muted small" data-test="receipt-profit">@L["M1.Receipt.Profit", Fmt.Money(p)]</div> }
+        }
+        <ErrorBanner Message="@_error" />
+    </ChildContent>
+    <Footer>
+        @if (_canReturn && _open is { FullyReturned: false })
+        {
+            <button class="btn btn-warn-ghost" data-test="return-open" @onclick="OpenReturn"><Icon Name="refresh" />@L["M1.Return.Title"]</button>
+        }
+        <span class="grow"></span>
+        <button class="btn btn-ghost" data-test="receipt-print" @onclick="PrintAsync"><Icon Name="receipt" />@L["M1.Receipt.Print"]</button>
+    </Footer>
+</Modal>
+
+<Modal Visible="_returning && _open is not null" VisibleChanged="v => { if (!v) _returning = false; }" Title="@L["M1.Return.TitleNo", _open?.Number ?? 0]" Subtitle="@L["M1.Return.Sub"]" IconName="refresh" Width="560">
+    <ChildContent>
+        @if (_open is { } o)
+        {
+            <table class="table">
+                <thead><tr><th>@L["M1.Product.Name"]</th><th class="num">@L["M1.Return.Bought"]</th><th class="num">@L["M1.Return.Qty"]</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var l in o.Lines)
+                    {
+                        var line = l;
+                        var left = l.Qty - l.ReturnedQty;
+                        <tr data-test="return-line">
+                            <td>@l.Name<div class="muted small">@Fmt.Money(l.Amount)@(l.ReturnedQty > 0 ? " · " + L["M1.Receipt.LineReturned", Fmt.Qty(l.ReturnedQty, l.Unit)] : "")</div></td>
+                            <td class="num">@Fmt.Qty(l.Qty, l.Unit)</td>
+                            <td class="num">@if (left > 0)
+                                {
+                                    <input class="input input-sm qty-input @(ReturnQty(line) is null ? "input-error" : null)" inputmode="decimal" placeholder="0" data-test="return-qty"
+                                           value="@_retText.GetValueOrDefault(l.Id)" @onchange="e => SetRet(line.Id, e)" />
+                                    <span class="muted small"> @Fmt.Unit(l.Unit)</span>
+                                }
+                            </td>
+                            <td>@if (left > 0) { <button class="btn btn-ghost btn-sm" data-test="return-all" @onclick="() => _retText[line.Id] = Qty.Number(left)">@L["M1.Return.All"]</button> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="field"><span>@L["M1.Return.Method"]</span><PaymentPicker @bind-Value="_retMethod" /></div>
+            <label class="field"><span>@L["M1.Return.Reason"]</span><input class="input" maxlength="200" data-test="return-reason" @bind="_retReason" /></label>
+        }
+        <ErrorBanner Message="@_error" />
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-ghost" @onclick="() => _returning = false">@L["Common.Cancel"]</button>
+        <button class="btn btn-warn-ghost" data-test="return-go" disabled="@(_busy || !ReturnValid)" @onclick="ReturnAsync">@L["M1.Return.Go"]</button>
+    </Footer>
+</Modal>
+
+@code {
+    private IReadOnlyList<SaleRowDto> _rows = [];
+    private SalesSummary? _summary;
+    private ReceiptDto? _open;
+    private DateOnly? _day;
+    private string _tz = "Asia/Tashkent", _store = "", _number = "";
+    private string? _error, _notice, _note, _retReason;
+    private bool _loaded, _busy, _canFinance, _canSell, _canReturn, _canCosts, _returning;
+    private TimeOnly _cutoff;
+    private PaymentMethod _retMethod = PaymentMethod.Cash;
+    private readonly Dictionary<Guid, string> _retText = [];
+    private Guid _operationId = Guid.NewGuid();
+
+    /// <summary>Null = a wrong number; 0 = nothing to return on this line.</summary>
+    private long? ReturnQty(ReceiptLineDto l)
+    {
+        var t = _retText.GetValueOrDefault(l.Id) ?? "";
+        if (t.Trim().Length == 0) return 0;
+        return Qty.TryParse(t, l.Unit, out var q, allowZero: true) && q <= l.Qty - l.ReturnedQty ? q : null;
+    }
+
+    private void SetRet(Guid lineId, ChangeEventArgs e) => _retText[lineId] = e.Value?.ToString() ?? "";
+
+    private bool ReturnValid => _open is { } o && o.Lines.All(l => ReturnQty(l) is not null) && o.Lines.Any(l => ReturnQty(l) > 0);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var actor = await Actors.RequireAsync();
+            _canFinance = actor.Has(Permissions.FinanceView);
+            _canSell = actor.Has(Permissions.SalesSell);
+            _canReturn = actor.Has(Permissions.SalesReturn);
+            _canCosts = actor.Has(Permissions.ProductsCosts);
+            var club = await Club.GetAsync();
+            (_store, _tz, _note, _cutoff) = (club.Name, club.TimeZone, club.Settings.ReceiptNote, club.BusinessDayCutoff);
+            _day = ClubClock.BusinessDayOf(Time.GetUtcNow(), _cutoff, ClubClock.Zone(_tz));
+            await LoadAsync();
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        _loaded = true;
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_canFinance && _day is { } d)
+        {
+            var (from, to) = ClubClock.BusinessDayRange(d, _cutoff, ClubClock.Zone(_tz));
+            _rows = await Sales.ListRangeAsync(from, to);
+            _summary = await Sales.SummaryAsync(from, to);
+        }
+        else
+        {
+            var shift = await Shifts.GetOpenAsync();
+            _rows = shift is null ? [] : await Sales.ListShiftAsync(shift.Id);
+            _summary = null;
+        }
+    }
+
+    private async Task DayChangedAsync(DateOnly? day)
+    {
+        _day = day;
+        try { await LoadAsync(); } catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+    }
+
+    private async Task OpenAsync(Guid id)
+    {
+        _error = _notice = null;
+        try { _open = await Sales.GetReceiptAsync(id); _returning = false; }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+    }
+
+    private async Task NumberKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter") return;
+        _error = _notice = null;
+        if (!int.TryParse(_number.Trim().TrimStart('№', '#'), out var n)) return;
+        try
+        {
+            _open = await Sales.FindByNumberAsync(n);
+            if (_open is null) _notice = L["M1.Sales.NotFound", n];
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+    }
+
+    private void OpenReturn()
+    {
+        _error = null;
+        _retText.Clear();
+        _retReason = null;
+        _retMethod = _open?.CardAmount > 0 && _open.CashAmount == 0 ? PaymentMethod.Card : PaymentMethod.Cash;
+        _operationId = Guid.NewGuid();
+        _returning = true;
+    }
+
+    private async Task ReturnAsync()
+    {
+        if (_open is not { } o) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var lines = o.Lines.Select(l => new ReturnLineRequest(l.Id, ReturnQty(l) ?? 0)).Where(x => x.Qty > 0).ToList();
+            await Sales.ReturnAsync(_operationId, o.Id, lines, _retMethod, _retReason);
+            _operationId = Guid.NewGuid();
+            _returning = false;
+            _open = await Sales.GetReceiptAsync(o.Id);
+            _notice = L["M1.Return.Done", o.Number];
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = UiErrors.Message(L, ex, Log);
+            if (ex is QoraHub.Magazin.Infrastructure.DomainException) _operationId = Guid.NewGuid();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task PrintAsync()
+    {
+        try { await JS.InvokeVoidAsync("qorahub.printReceipt"); } catch (JSException) { }
+    }
+}

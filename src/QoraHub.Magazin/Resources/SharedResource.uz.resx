@@ -608,7 +608,7 @@
   <data name="Error.already_processed" xml:space="preserve"><value>Bu amal allaqachon bajarilgan.</value></data>
   <data name="Error.amount_invalid" xml:space="preserve"><value>To‘g‘ri summani kiriting.</value></data>
   <data name="Error.backup_failed" xml:space="preserve"><value>Zaxira nusxa yaratilmadi.</value></data>
-  <data name="Error.barcode_invalid" xml:space="preserve"><value>Bu shtrix-kod emas: 3 dan 48 gacha lotin harfi yoki raqam kerak.</value></data>
+  <data name="Error.barcode_invalid" xml:space="preserve"><value>Shtrixkod — bo‘shliqsiz, 64 belgidan oshmasin.</value></data>
   <data name="Error.barcode_taken" xml:space="preserve"><value>{0} shtrix-kodi allaqachon «{1}» mahsulotida bor.</value></data>
   <data name="Error.birth_date_locked" xml:space="preserve"><value>Tug‘ilgan sana kiritilgan — uni faqat egasi o‘zgartira oladi.</value></data>
   <data name="Error.booking_in_past" xml:space="preserve"><value>O‘tgan vaqtga bron qilib bo‘lmaydi.</value></data>
@@ -652,7 +652,7 @@
   <data name="Error.game_path_not_allowed" xml:space="preserve"><value>Bu papkaga ruxsat yo‘q. Uni «Ruxsat etilgan papkalar» ga qo‘shing (butun diskni qo‘shib bo‘lmaydi).</value></data>
   <data name="Error.game_starting" xml:space="preserve"><value>O‘yin allaqachon ishga tushmoqda — biroz kuting.</value></data>
   <data name="Error.guest_contact_required" xml:space="preserve"><value>Daqiqabay, o‘yindan keyin to‘lash uchun mehmonning ismi yoki telefonini kiriting.</value></data>
-  <data name="Error.import_invalid" xml:space="preserve"><value>Fayl bo‘sh yoki unda qatorlar juda ko‘p.</value></data>
+  <data name="Error.import_invalid" xml:space="preserve"><value>Fayl o‘qilmadi: .xlsx kerak (20 000 qatorgacha), birinchi qatorda «Nomi» va «Narx» ustunlari.</value></data>
   <data name="Error.install_place_not_found" xml:space="preserve"><value>{0} raqamli kompyuter joyini yaratib bo‘lmaydi: bu nom boshqa joyda. Boshqa raqam yozing.</value></data>
   <data name="Error.insufficient_balance" xml:space="preserve"><value>Balansda mablag‘ yetarli emas.</value></data>
   <data name="Error.insufficient_bonus" xml:space="preserve"><value>Bonuslar yetarli emas.</value></data>
@@ -698,9 +698,11 @@
   <data name="Error.place_unavailable" xml:space="preserve"><value>Joy mavjud emas.</value></data>
   <data name="Error.postpaid_finish_required" xml:space="preserve"><value>Bu «daqiqabay, o‘yindan keyin» seansi — hisob-kitob bilan yakunlang.</value></data>
   <data name="Error.postpaid_guests_only" xml:space="preserve"><value>O‘yindan keyin to‘lash — faqat mehmonlar uchun. Akkaunti bor mijoz balansdan daqiqabay o‘ynaydi.</value></data>
+  <data name="Error.price_changed" xml:space="preserve"><value>«{0}» mahsulotining narxi o‘zgardi. Chekda yangi narx — summani tekshirib, «Sotish»ni yana bosing.</value></data>
   <data name="Error.product_inactive" xml:space="preserve"><value>«{0}» mahsuloti sotuvdan olingan.</value></data>
   <data name="Error.referral_code_invalid" xml:space="preserve"><value>Do‘st kodi topilmadi.</value></data>
   <data name="Error.registration_off" xml:space="preserve"><value>Mijozlarni ro‘yxatdan o‘tkazish sozlamalarda o‘chirilgan.</value></data>
+  <data name="Error.return_too_much" xml:space="preserve"><value>«{0}» mahsuloti bo‘yicha sotib olinganidan ko‘p qaytarib bo‘lmaydi.</value></data>
   <data name="Error.role_in_use" xml:space="preserve"><value>Rol xodimlarga berilgan. Avval ularning rolini almashtiring.</value></data>
   <data name="Error.role_name_taken" xml:space="preserve"><value>Bunday nomli rol allaqachon bor.</value></data>
   <data name="Error.sale_not_completed" xml:space="preserve"><value>Bu sotuv allaqachon bekor qilingan.</value></data>
@@ -1018,6 +1020,8 @@
   <data name="Ledger.Minutes" xml:space="preserve"><value>{0} daq</value></data>
   <data name="Ledger.Reversal" xml:space="preserve"><value>Qaytarish / storno</value></data>
   <data name="Ledger.Running" xml:space="preserve"><value>davom etmoqda</value></data>
+  <data name="Ledger.Sale" xml:space="preserve"><value>Sotuv</value></data>
+  <data name="Ledger.SaleReturn" xml:space="preserve"><value>Mahsulot qaytarilishi</value></data>
   <data name="Ledger.SessionChargeBalance" xml:space="preserve"><value>O‘yin (balansdan)</value></data>
   <data name="Ledger.SessionChargeBonus" xml:space="preserve"><value>Seans bonuslar bilan</value></data>
   <data name="Ledger.SessionChargeDirect" xml:space="preserve"><value>O‘yin</value></data>
@@ -1096,9 +1100,133 @@
   <data name="Loyalty.VisitBonus" xml:space="preserve"><value>Tashriflar uchun bonus</value></data>
   <data name="Loyalty.VisitEvery" xml:space="preserve"><value>Har N-tashrif (0 — o‘chirilgan)</value></data>
   <data name="Loyalty.VisitHint" xml:space="preserve"><value>Tashrif — mijozning har qanday seansi. Bonuslar boshlanishda beriladi, seans bekor qilinsa — qaytarib olinadi.</value></data>
+  <data name="M1.Cash.Returns" xml:space="preserve"><value>qaytarishlar {0}</value></data>
+  <data name="M1.Home.LowTitle" xml:space="preserve"><value>Tugayapti</value></data>
+  <data name="M1.Home.Revenue" xml:space="preserve"><value>Smena tushumi</value></data>
+  <data name="M1.Home.RevenueSplit" xml:space="preserve"><value>naqd {0} · karta {1}</value></data>
+  <data name="M1.Import.BadPrice" xml:space="preserve"><value>narx — butun so‘m soni</value></data>
+  <data name="M1.Import.BadRow" xml:space="preserve"><value>nomi yo‘q yoki ma’lumot noto‘g‘ri</value></data>
+  <data name="M1.Import.BadStock" xml:space="preserve"><value>qoldiq noto‘g‘ri</value></data>
+  <data name="M1.Import.BadUnit" xml:space="preserve"><value>birlik dona, kg yoki l bo‘lishi kerak</value></data>
+  <data name="M1.Import.Comment" xml:space="preserve"><value>Excel’dan yuklash</value></data>
+  <data name="M1.Import.DuplicateBarcode" xml:space="preserve"><value>bu shtrixkod faylda yuqorida bor</value></data>
+  <data name="M1.Import.Result" xml:space="preserve"><value>Excel’dan: yangi {0}, o‘zgartirildi {1}, o‘zgarishsiz {2}, xato bilan {3}.</value></data>
+  <data name="M1.Import.RowError" xml:space="preserve"><value>{0}-qator: {1}</value></data>
+  <data name="M1.Move.Adjust" xml:space="preserve"><value>Tuzatish</value></data>
+  <data name="M1.Move.Initial" xml:space="preserve"><value>Boshlang‘ich qoldiq</value></data>
+  <data name="M1.Move.Return" xml:space="preserve"><value>Qaytarish</value></data>
+  <data name="M1.Move.Sale" xml:space="preserve"><value>Sotuv</value></data>
+  <data name="M1.Nav.Products" xml:space="preserve"><value>Mahsulotlar</value></data>
+  <data name="M1.Nav.Sales" xml:space="preserve"><value>Cheklar</value></data>
+  <data name="M1.Nav.Sell" xml:space="preserve"><value>Sotuv</value></data>
+  <data name="M1.Product.Barcode" xml:space="preserve"><value>Shtrixkod</value></data>
+  <data name="M1.Product.BarcodeHint" xml:space="preserve"><value>Skanerlang yoki yozing</value></data>
+  <data name="M1.Product.Code" xml:space="preserve"><value>Artikul</value></data>
+  <data name="M1.Product.Cost" xml:space="preserve"><value>Xarid narxi</value></data>
+  <data name="M1.Product.CostPer" xml:space="preserve"><value>1 {0} xarid narxi</value></data>
+  <data name="M1.Product.InitialStock" xml:space="preserve"><value>Hozir omborda, {0}</value></data>
+  <data name="M1.Product.MinStock" xml:space="preserve"><value>Qolganda ogohlantirish, {0}</value></data>
+  <data name="M1.Product.Name" xml:space="preserve"><value>Mahsulot</value></data>
+  <data name="M1.Product.NotTracked" xml:space="preserve"><value>hisoblanmaydi</value></data>
+  <data name="M1.Product.Price" xml:space="preserve"><value>Narx</value></data>
+  <data name="M1.Product.PricePer" xml:space="preserve"><value>1 {0} sotish narxi</value></data>
+  <data name="M1.Product.Stock" xml:space="preserve"><value>Qoldiq</value></data>
+  <data name="M1.Product.Track" xml:space="preserve"><value>Qoldiqni hisoblash (xizmatlar uchun — belgini olib tashlang)</value></data>
+  <data name="M1.Product.Unit" xml:space="preserve"><value>O‘lchov birligi</value></data>
+  <data name="M1.Product.WeightHint" xml:space="preserve"><value>Kasr miqdorda sotish mumkin: 0,35 kg = 350 g. Narx — butun kilogramm yoki litr uchun.</value></data>
+  <data name="M1.Products.Archive" xml:space="preserve"><value>Sotuvdan yashirish</value></data>
+  <data name="M1.Products.Edit" xml:space="preserve"><value>Mahsulot</value></data>
+  <data name="M1.Products.EmptyText" xml:space="preserve"><value>Mahsulotlarni «Yangi mahsulot» tugmasi bilan bittadan qo‘shing yoki butun ro‘yxatni Excel’dan yuklang. Ustunlar: Nomi, Shtrixkod, Artikul, Birlik (dona, kg, l), Narx, Xarid narxi, Qoldiq. Faqat Nomi va Narx majburiy.</value></data>
+  <data name="M1.Products.EmptyTitle" xml:space="preserve"><value>Hozircha mahsulotlar yo‘q</value></data>
+  <data name="M1.Products.Export" xml:space="preserve"><value>Excel yuklab olish</value></data>
+  <data name="M1.Products.Import" xml:space="preserve"><value>Excel’dan yuklash</value></data>
+  <data name="M1.Products.Narrow" xml:space="preserve"><value>qolganlarini ko‘rish uchun qidiruvni aniqlang</value></data>
+  <data name="M1.Products.New" xml:space="preserve"><value>Yangi mahsulot</value></data>
+  <data name="M1.Products.Restore" xml:space="preserve"><value>Sotuvga qaytarish</value></data>
+  <data name="M1.Products.Saved" xml:space="preserve"><value>«{0}» mahsuloti saqlandi.</value></data>
+  <data name="M1.Products.Search" xml:space="preserve"><value>Nomi, artikul yoki shtrixkod…</value></data>
+  <data name="M1.Products.ShowArchived" xml:space="preserve"><value>Yashirinlarni ko‘rsatish</value></data>
+  <data name="M1.Products.Shown" xml:space="preserve"><value>Ko‘rsatildi: {0}</value></data>
+  <data name="M1.Products.Sub" xml:space="preserve"><value>Jami mahsulotlar: {0}</value></data>
+  <data name="M1.Receipt.LineReturned" xml:space="preserve"><value>qaytarildi {0}</value></data>
+  <data name="M1.Receipt.No" xml:space="preserve"><value>Chek №{0}</value></data>
+  <data name="M1.Receipt.Print" xml:space="preserve"><value>Chekni chop etish</value></data>
+  <data name="M1.Receipt.Profit" xml:space="preserve"><value>Chek bo‘yicha foyda: {0} (faqat ega ko‘radi)</value></data>
+  <data name="M1.Receipt.Returned" xml:space="preserve"><value>Qaytarildi</value></data>
+  <data name="M1.Receipt.Seller" xml:space="preserve"><value>Sotuvchi</value></data>
+  <data name="M1.Receipt.Subtotal" xml:space="preserve"><value>Summa</value></data>
+  <data name="M1.Receipt.Thanks" xml:space="preserve"><value>Xaridingiz uchun rahmat!</value></data>
+  <data name="M1.Receipt.Total" xml:space="preserve"><value>JAMI</value></data>
+  <data name="M1.Return.All" xml:space="preserve"><value>Hammasi</value></data>
+  <data name="M1.Return.Bought" xml:space="preserve"><value>Sotib olingan</value></data>
+  <data name="M1.Return.Done" xml:space="preserve"><value>№{0} chek bo‘yicha qaytarish rasmiylashtirildi.</value></data>
+  <data name="M1.Return.Go" xml:space="preserve"><value>Qaytarishni rasmiylashtirish</value></data>
+  <data name="M1.Return.Line" xml:space="preserve"><value>{0}: qaytarish {1} ({2}), {3}</value></data>
+  <data name="M1.Return.Method" xml:space="preserve"><value>Pulni qanday qaytaramiz</value></data>
+  <data name="M1.Return.Qty" xml:space="preserve"><value>Qaytarish</value></data>
+  <data name="M1.Return.Reason" xml:space="preserve"><value>Sabab (ixtiyoriy)</value></data>
+  <data name="M1.Return.Sub" xml:space="preserve"><value>Mahsulot omborga qaytadi, pul — kassadan xaridorga</value></data>
+  <data name="M1.Return.Title" xml:space="preserve"><value>Qaytarish</value></data>
+  <data name="M1.Return.TitleNo" xml:space="preserve"><value>№{0} chek bo‘yicha qaytarish</value></data>
+  <data name="M1.Sales.Discounts" xml:space="preserve"><value>Chegirmalar</value></data>
+  <data name="M1.Sales.FindNumber" xml:space="preserve"><value>Chek № — Enter</value></data>
+  <data name="M1.Sales.Items" xml:space="preserve"><value>Qatorlar</value></data>
+  <data name="M1.Sales.List" xml:space="preserve"><value>Cheklar</value></data>
+  <data name="M1.Sales.None" xml:space="preserve"><value>Cheklar yo‘q.</value></data>
+  <data name="M1.Sales.NotFound" xml:space="preserve"><value>№{0} chek topilmadi.</value></data>
+  <data name="M1.Sales.Profit" xml:space="preserve"><value>Foyda</value></data>
+  <data name="M1.Sales.ProfitHint" xml:space="preserve"><value>tushum minus sotilganning xarid narxi</value></data>
+  <data name="M1.Sales.Receipts" xml:space="preserve"><value>Cheklar</value></data>
+  <data name="M1.Sales.ReturnedSum" xml:space="preserve"><value>qaytarildi {0}</value></data>
+  <data name="M1.Sales.Revenue" xml:space="preserve"><value>Tushum</value></data>
+  <data name="M1.Sales.RevenueSplit" xml:space="preserve"><value>sotuv {0} − qaytarish {1}</value></data>
+  <data name="M1.Sales.SubDay" xml:space="preserve"><value>Kunlik cheklar va tushum</value></data>
+  <data name="M1.Sales.SubShift" xml:space="preserve"><value>Joriy smena cheklari</value></data>
+  <data name="M1.Sell.Cart" xml:space="preserve"><value>Chek</value></data>
+  <data name="M1.Sell.CartEmpty" xml:space="preserve"><value>Mahsulotni skanerlang yoki ro‘yxatda ustiga bosing.</value></data>
+  <data name="M1.Sell.Change" xml:space="preserve"><value>Qaytim</value></data>
+  <data name="M1.Sell.ChangeIs" xml:space="preserve"><value>Qaytim: {0}</value></data>
+  <data name="M1.Sell.Clear" xml:space="preserve"><value>Tozalash</value></data>
+  <data name="M1.Sell.Discount" xml:space="preserve"><value>Chegirma</value></data>
+  <data name="M1.Sell.Done" xml:space="preserve"><value>Sotildi · chek №{0}</value></data>
+  <data name="M1.Sell.Given" xml:space="preserve"><value>Olindi</value></data>
+  <data name="M1.Sell.Go" xml:space="preserve"><value>Sotish · {0}</value></data>
+  <data name="M1.Sell.Next" xml:space="preserve"><value>Keyingi xaridor</value></data>
+  <data name="M1.Sell.NotFoundCode" xml:space="preserve"><value>{0} shtrixkodli mahsulot topilmadi. Uni «Mahsulotlar»ga qo‘shing.</value></data>
+  <data name="M1.Sell.NothingFound" xml:space="preserve"><value>Hech narsa topilmadi.</value></data>
+  <data name="M1.Sell.Search" xml:space="preserve"><value>Shtrixkod, artikul yoki nomi — Enter</value></data>
+  <data name="M1.Sell.SearchHint" xml:space="preserve"><value>Shtrixkod skaneri darhol ishlaydi — kursor qo‘yish shart emas. Chekda og‘irlik va hajm: 0,35 yoki 350g, 1,5 yoki 1500ml.</value></data>
+  <data name="M1.Sell.SplitCard" xml:space="preserve"><value>Karta bilan: {0}</value></data>
+  <data name="M1.Sell.SplitCash" xml:space="preserve"><value>Naqd</value></data>
+  <data name="M1.Sell.StockLeft" xml:space="preserve"><value>omborda {0}</value></data>
+  <data name="M1.Sell.Sub" xml:space="preserve"><value>Shtrixkodni skanerlang yoki mahsulotni nomi bo‘yicha toping</value></data>
+  <data name="M1.Sell.Sum" xml:space="preserve"><value>Summa</value></data>
+  <data name="M1.Settings.Receipt" xml:space="preserve"><value>Chek</value></data>
+  <data name="M1.Settings.ReceiptHint" xml:space="preserve"><value>Manzil, telefon, ish vaqti. Chek har qanday Windows printerida chop etiladi — chek printeri (58/80 mm) yoki oddiy.</value></data>
+  <data name="M1.Settings.ReceiptNote" xml:space="preserve"><value>Chekda do‘kon nomi ostidagi matn</value></data>
+  <data name="M1.Stock.After" xml:space="preserve"><value>Bo‘ladi: {0}</value></data>
+  <data name="M1.Stock.Change" xml:space="preserve"><value>O‘zgarish</value></data>
+  <data name="M1.Stock.History" xml:space="preserve"><value>Qoldiq tarixi</value></data>
+  <data name="M1.Stock.Minus" xml:space="preserve"><value>Hisobdan chiqarish</value></data>
+  <data name="M1.Stock.NoHistory" xml:space="preserve"><value>Hozircha harakatlar bo‘lmagan.</value></data>
+  <data name="M1.Stock.Now" xml:space="preserve"><value>Hozir: {0}</value></data>
+  <data name="M1.Stock.Plus" xml:space="preserve"><value>Qo‘shish</value></data>
+  <data name="M1.Stock.Qty" xml:space="preserve"><value>Qancha, {0}</value></data>
+  <data name="M1.Stock.Reason" xml:space="preserve"><value>Sabab</value></data>
+  <data name="M1.Stock.ReasonArrived" xml:space="preserve"><value>Mahsulot keltirildi</value></data>
+  <data name="M1.Stock.ReasonDamaged" xml:space="preserve"><value>Buzilgan / singan</value></data>
+  <data name="M1.Stock.ReasonFound" xml:space="preserve"><value>Ortiqcha topildi</value></data>
+  <data name="M1.Stock.ReasonRecount" xml:space="preserve"><value>Qayta sanash</value></data>
+  <data name="M1.Stock.ReasonShort" xml:space="preserve"><value>Kamomad</value></data>
+  <data name="M1.Stock.Title" xml:space="preserve"><value>Qoldiqni tuzatish</value></data>
+  <data name="M1.Unit.Kilogram" xml:space="preserve"><value>Kilogramm</value></data>
+  <data name="M1.Unit.Liter" xml:space="preserve"><value>Litr</value></data>
+  <data name="M1.Unit.Piece" xml:space="preserve"><value>Dona</value></data>
   <data name="Mag.Cash.Filter.CashMoves" xml:space="preserve"><value>Kiritish va olishlar</value></data>
   <data name="Mag.Cash.Filter.Expenses" xml:space="preserve"><value>Xarajatlar</value></data>
   <data name="Mag.Cash.Filter.Refunds" xml:space="preserve"><value>Bekor qilishlar</value></data>
+  <data name="Mag.Cash.Filter.Returns" xml:space="preserve"><value>Mahsulot qaytarishlari</value></data>
+  <data name="Mag.Cash.Filter.Sales" xml:space="preserve"><value>Sotuvlar</value></data>
   <data name="Mag.Cash.Move" xml:space="preserve"><value>Kiritish / olish</value></data>
   <data name="Mag.Cash.MoveCommentHint" xml:space="preserve"><value>Masalan: ertalabki mayda pul, inkassatsiya</value></data>
   <data name="Mag.Cash.MoveKind" xml:space="preserve"><value>Nima qilamiz</value></data>

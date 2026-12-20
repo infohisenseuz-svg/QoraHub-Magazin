@@ -2,8 +2,8 @@ using QoraHub.Magazin.Modules.Finance;
 
 namespace QoraHub.Magazin.Components.Shared;
 
-/// <summary>The kinds of operation in «Касса». Sales and returns come with the till (stage 2).</summary>
-public enum OpFilter { All, Expenses, CashMoves, Refunds }
+/// <summary>The kinds of operation in «Касса».</summary>
+public enum OpFilter { All, Sales, Returns, Expenses, CashMoves, Refunds }
 
 public static class LedgerView
 {
@@ -11,6 +11,8 @@ public static class LedgerView
 
     public static bool Match(LedgerRowDto e, OpFilter f) => f switch
     {
+        OpFilter.Sales => e.Type == LedgerType.Sale,
+        OpFilter.Returns => e.Type == LedgerType.SaleReturn,
         OpFilter.Expenses => e.Type == LedgerType.Expense,
         OpFilter.CashMoves => e.Type is LedgerType.CashIn or LedgerType.CashOut,
         OpFilter.Refunds => e.Type == LedgerType.Reversal,
@@ -19,6 +21,8 @@ public static class LedgerView
 
     public static string Badge(LedgerType t) => t switch
     {
+        LedgerType.Sale => "badge-ok",
+        LedgerType.SaleReturn => "badge-warn",
         LedgerType.Expense => "badge-danger",
         LedgerType.CashIn => "badge-ok",
         LedgerType.CashOut => "badge-warn",
