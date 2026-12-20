@@ -68,7 +68,9 @@ public sealed class IdempotencyService(IDbContextFactory<QoraHubDbContext> dbf, 
                 return result;
             }
             catch (Exception ex) when (operationId is not null && (DbErrors.IsUniqueViolation(ex, "PK_ProcessedOperations")
-                                                                  || DbErrors.IsUniqueViolation(ex, "IX_SessionItems_OperationId")))
+                                                                  || DbErrors.IsUniqueViolation(ex, "IX_SessionItems_OperationId")
+                                                                  || DbErrors.IsUniqueViolation(ex, "IX_Sales_OperationId")
+                                                                  || DbErrors.IsUniqueViolation(ex, "IX_SaleReturns_OperationId")))
             {
                 // A concurrent duplicate committed first: return its result (audit 2026-10-03: also when the item's index
                 // was hit before the processed-operation key).

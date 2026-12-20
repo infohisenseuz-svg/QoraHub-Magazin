@@ -9,14 +9,15 @@
 
 <PageTitle>@L["Nav.Dashboard"]</PageTitle>
 
-@* Stage 0: a greeting, the shift and the money of the shift. Sales, stock and reports come with stages 1–5. *@
+@* A greeting, the shift and the money of the shift (stage 1: with sales). Reports come with stage 5. *@
 <header class="page-header" data-test="dashboard">
     <div>
         <h1>@L["Home.Welcome", _name]</h1>
         <div class="page-sub">@_storeName · @LocalNow().ToString("dddd, d MMMM", System.Globalization.CultureInfo.CurrentUICulture)</div>
     </div>
     <div class="page-actions">
-        @if (_canCash) { <a class="btn btn-primary" href="cash"><Icon Name="wallet" />@L["Nav.Cash"]</a> }
+        @if (_canSell) { <a class="btn btn-primary" href="sell" data-test="home-sell"><Icon Name="cart" />@L["M1.Nav.Sell"]</a> }
+        @if (_canCash) { <a class="btn btn-ghost" href="cash"><Icon Name="wallet" />@L["Nav.Cash"]</a> }
     </div>
 </header>
 
@@ -35,6 +36,11 @@
         </a>
         @if (_shift is { Totals: { } t } sh)
         {
+            <div class="kpi" data-test="kpi-revenue">
+                <div class="kpi-label">@L["M1.Home.Revenue"]</div>
+                <div class="kpi-value">@Fmt.Money(t.Revenue)</div>
+                <div class="kpi-sub">@L["M1.Home.RevenueSplit", Fmt.Money(t.SalesCash - t.ReturnsCash), Fmt.Money(t.SalesCard - t.ReturnsCard)]</div>
+            </div>
             <div class="kpi" data-test="kpi-till">
                 <div class="kpi-label">@L["Mag.Home.InTill"]</div>
                 <div class="kpi-value">@Fmt.Money(sh.Shift.OpeningCash + t.NetCash)</div>
@@ -43,17 +49,26 @@
         }
     </div>
 
-    <section class="card">
-        <h2>@L["Mag.Home.NextTitle"]</h2>
-        <p class="muted">@L["Mag.Home.NextText"]</p>
-    </section>
+    @if (_low.Count > 0)
+    {
+        <section class="card" data-test="home-low">
+            <h2><Icon Name="alert" /> @L["M1.Home.LowTitle"]</h2>
+            @foreach (var p in _low)
+            {
+                <div class="row-between list-row"><span>@p.Name</span><span class="text-warn strong">@Fmt.Qty(p.StockQty, p.Unit)</span></div>
+            }
+            <a class="btn btn-ghost btn-sm" href="products">@L["M1.Nav.Products"] →</a>
+        </section>
+    }
 }
 
 @code {
     private (ShiftDto Shift, ShiftTotals? Totals)? _shift;
     private string _name = "", _storeName = "", _tz = "Asia/Tashkent";
     private string? _error;
-    private bool _canCash, _loaded;
+    private bool _canCash, _canSell, _loaded;
+    private IReadOnlyList<QoraHub.Magazin.Modules.Sales.ProductDto> _low = [];
+    [Inject] private QoraHub.Magazin.Modules.Sales.ProductService Products { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
     {
@@ -62,6 +77,8 @@
             var actor = (await Actors.TryGetAsync()).Actor;
             _name = actor?.DisplayName ?? "";
             _canCash = actor?.Has(Permissions.ShiftsOperate) == true || actor?.Has(Permissions.FinanceView) == true;
+            _canSell = actor?.Has(Permissions.SalesSell) == true;
+            if (actor?.Has(Permissions.ProductsManage) == true) _low = (await Products.LowStockAsync()).Take(10).ToList();
             var club = await Club.GetAsync();
             _storeName = club.Name;
             _tz = club.TimeZone;

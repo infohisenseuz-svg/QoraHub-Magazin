@@ -53,6 +53,26 @@ public static class Ledger
         return Add(db, ctx, amount > 0 ? LedgerType.CashIn : LedgerType.CashOut, PaymentMethod.Cash, amount, comment: comment);
     }
 
+    /// <summary>One payment part of a receipt (cash or card).</summary>
+    public static LedgerEntry Sale(QoraHubDbContext db, MoneyContext ctx, PaymentMethod method, long amount, Guid saleId)
+    {
+        EnsureAmount(amount);
+        EnsureTillMethod(method);
+        var e = Add(db, ctx, LedgerType.Sale, method, amount);
+        e.SaleId = saleId;
+        return e;
+    }
+
+    /// <summary>Money given back for a return (till −).</summary>
+    public static LedgerEntry SaleReturn(QoraHubDbContext db, MoneyContext ctx, PaymentMethod method, long amount, Guid returnId)
+    {
+        EnsureAmount(amount);
+        EnsureTillMethod(method);
+        var e = Add(db, ctx, LedgerType.SaleReturn, method, -amount);
+        e.SaleReturnId = returnId;
+        return e;
+    }
+
     /// <summary>Exact opposite of an entry (no deletes).</summary>
     public static LedgerEntry Reverse(QoraHubDbContext db, MoneyContext ctx, LedgerEntry original, string? comment) =>
         Add(db, ctx, LedgerType.Reversal, original.PaymentMethod, -original.TillAmount,

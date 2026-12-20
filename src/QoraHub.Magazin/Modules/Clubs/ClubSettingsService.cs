@@ -15,6 +15,8 @@ public sealed record ClubSettings
     /// <summary>The banknotes counted at «Закрыть смену», biggest first (Settings → Правила).</summary>
     public long[] CashNotes { get; init; } = [200_000, 100_000, 50_000, 20_000, 10_000, 5_000, 2_000, 1_000];
     public TelegramSettings Telegram { get; init; } = new();
+    /// <summary>Stage 1: lines printed under the store name on a receipt (address, phone, «спасибо»).</summary>
+    public string? ReceiptNote { get; init; }
 }
 
 /// <summary>Telegram notifications. The bot token is kept encrypted (Data Protection); chats are numeric ids.</summary>
@@ -98,6 +100,22 @@ public sealed class ClubSettingsService(
         var old = Parse(c.SettingsJson);
         c.SettingsJson = JsonSerializer.Serialize(old with { CashNotes = cashNotes.Distinct().OrderByDescending(n => n).ToArray() }, Json);
         audit.Add(db, actor.ClubId, actor.EmployeeId, "club.cash_notes_changed", "Club", c.Id, new { old.CashNotes }, new { cashNotes });
+        await db.SaveChangesAsync();
+    }
+
+    public const int MaxReceiptNote = 300;
+
+    /// <summary>Stage 1: the text under the store name on a printed receipt.</summary>
+    public async Task UpdateReceiptNoteAsync(string? note)
+    {
+        var actor = await actors.RequireAsync(Permissions.SettingsManage);
+        note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (note?.Length > MaxReceiptNote) throw new DomainException(ErrorCodes.ValidationFailed);
+        await using var db = await dbf.CreateDbContextAsync();
+        var c = await db.Clubs.SingleAsync();
+        var old = Parse(c.SettingsJson);
+        c.SettingsJson = JsonSerializer.Serialize(old with { ReceiptNote = note }, Json);
+        audit.Add(db, actor.ClubId, actor.EmployeeId, "club.receipt_note_changed", "Club", c.Id, new { old.ReceiptNote }, new { ReceiptNote = note });
         await db.SaveChangesAsync();
     }
 

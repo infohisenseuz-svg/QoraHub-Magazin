@@ -48,6 +48,12 @@
                     <p class="muted small">@L["Notes.Hint"]</p>
                     <div class="actions"><button class="btn btn-primary" disabled="@_busy" @onclick="SaveCashNotesAsync">@L["Common.Save"]</button></div>
                 </section>
+                <section class="card form-card">
+                    <h2>@L["M1.Settings.Receipt"]</h2>
+                    <label class="field"><span>@L["M1.Settings.ReceiptNote"]</span><textarea class="input" rows="3" maxlength="300" data-test="receipt-note" @bind="_receiptNote"></textarea></label>
+                    <p class="muted small">@L["M1.Settings.ReceiptHint"]</p>
+                    <div class="actions"><button class="btn btn-primary" disabled="@_busy" data-test="receipt-note-save" @onclick="SaveReceiptNoteAsync">@L["Common.Save"]</button></div>
+                </section>
                 <section class="card">
                     <h2>@L["Settings.ExpenseCategories"]</h2>
                     <div class="chips">
@@ -146,6 +152,7 @@
     private TelegramSettings? _tg;
     private IReadOnlyList<ExpenseCategoryDto> _categories = [];
     private QoraHub.Magazin.Infrastructure.Backups.BackupResult? _lastBackup;
+    private string? _receiptNote;
     private string _name = "", _cashNotes = "", _categoryName = "", _tz = "Asia/Tashkent";
     private string? _backupDir, _error, _notice, _token, _chats, _backupChat;
     private TimeOnly _cutoff;
@@ -170,6 +177,7 @@
         _name = _club.Name;
         _cutoff = _club.BusinessDayCutoff;
         _backupDir = _club.Settings.BackupDirectory;
+        _receiptNote = _club.Settings.ReceiptNote;
         _cashNotes = string.Join(", ", _club.Settings.CashNotes.Select(n => Fmt.Money(n)));
         _categories = await Club.ListExpenseCategoriesAsync();
         _lastBackup = Club.LastBackup;
@@ -188,6 +196,8 @@
         (s ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private Task SaveClubAsync() => RunAsync(async () => { await Club.UpdateAsync(_name, _cutoff, _backupDir); _notice = L["Settings.Saved"]; });
+
+    private Task SaveReceiptNoteAsync() => RunAsync(async () => { await Club.UpdateReceiptNoteAsync(_receiptNote); _notice = L["Settings.Saved"]; });
 
     private Task SaveCashNotesAsync() => RunAsync(async () =>
     {

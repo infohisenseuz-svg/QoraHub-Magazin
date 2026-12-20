@@ -32,6 +32,10 @@ window.qorahub = {
             });
         } catch (e) { /* no sound on this browser */ }
     },
+    // Stage 1: print the receipt on the page (only .receipt-print is printed, see app.css @media print).
+    printReceipt: function () { setTimeout(function () { window.print(); }, 50); },
+    // Stage 1: put the cursor back into the till's search box after a sale.
+    focus: function (selector) { var el = document.querySelector(selector); if (el) { el.focus(); if (el.select) el.select(); } },
     // 0.26: «Скачать Excel» — the file made by the server is saved by the browser.
     download: function (name, base64, type) {
         var bin = atob(base64), bytes = new Uint8Array(bin.length);

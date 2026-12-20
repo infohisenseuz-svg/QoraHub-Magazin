@@ -36,6 +36,9 @@ public static class ServiceRegistration
         services.AddScoped<ShiftService>();
         services.AddScoped<Components.Shared.ShiftGate>(); // R-SIMPLE-3/5
         services.AddScoped<FinanceService>();
+        services.AddScoped<Modules.Sales.ProductService>();
+        services.AddScoped<Modules.Sales.SaleService>();
+        services.AddScoped<Modules.Sales.ProductExcelService>();
         services.AddScoped<Modules.Staff.ThemeService>();
         services.AddDataProtection();
         services.AddScoped<Modules.Staff.PayrollService>();

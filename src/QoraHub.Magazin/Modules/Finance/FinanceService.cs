@@ -88,7 +88,9 @@ public sealed class FinanceService(
         await q.OrderByDescending(e => e.OccurredAt).Take(take)
             .Select(e => new LedgerRowDto(e.Id, e.OccurredAt, e.Type, e.PaymentMethod, e.TillAmount,
                 db.Employees.Where(x => x.Id == e.EmployeeId).Select(x => x.DisplayName).FirstOrDefault(),
-                db.ExpenseCategories.Where(c => c.Id == e.ExpenseCategoryId).Select(c => c.Name).FirstOrDefault(),
+                db.ExpenseCategories.Where(c => c.Id == e.ExpenseCategoryId).Select(c => c.Name).FirstOrDefault()
+                    ?? db.Sales.Where(s => s.Id == e.SaleId).Select(s => "№" + s.Number).FirstOrDefault()
+                    ?? db.SaleReturns.Where(r => r.Id == e.SaleReturnId).Select(r => db.Sales.Where(s => s.Id == r.SaleId).Select(s => "№" + s.Number).FirstOrDefault()).FirstOrDefault(),
                 e.Comment,
                 db.LedgerEntries.Any(r => r.ReversalOfId == e.Id),
                 e.ShiftId))

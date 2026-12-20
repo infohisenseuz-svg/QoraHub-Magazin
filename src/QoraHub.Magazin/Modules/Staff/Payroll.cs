@@ -198,7 +198,7 @@ public sealed class PayrollService(IDbContextFactory<QoraHubDbContext> dbf, Acto
             foreach (var s in mine)
             {
                 var t = await ShiftService.ComputeTotalsAsync(db.LedgerEntries.Where(x => x.ShiftId == s.Id), db);
-                shop += t.Revenue; // the store: «% от продаж» of the shifts (sales come with the till, stage 2)
+                shop += t.Revenue; // the store: «% от продаж» of the shifts (stage 1: sales minus returns)
             }
             var hours = mine.Sum(s => (s.ClosedAt!.Value - s.OpenedAt).TotalHours);
             var forHours = (long)Math.Round(hours * r.PerHour);

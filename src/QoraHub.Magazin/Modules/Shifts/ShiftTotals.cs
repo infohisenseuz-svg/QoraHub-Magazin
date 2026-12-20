@@ -22,20 +22,26 @@ public sealed record LedgerFact(
     public bool IsReversal => Type == LedgerType.Reversal;
 }
 
-/// <summary>Money of a shift / day / period, computed from the ledger (R-FIN-6). Positive = into the till.
-/// Sales and returns are added with the till (stage 2).</summary>
+/// <summary>Money of a shift / day / period, computed from the ledger (R-FIN-6). Positive = into the till.</summary>
 public sealed record ShiftTotals
 {
+    public long SalesCash { get; init; }
+    public long SalesCard { get; init; }
+    /// <summary>Money given back for returns (positive numbers).</summary>
+    public long ReturnsCash { get; init; }
+    public long ReturnsCard { get; init; }
     public long ExpensesCash { get; init; }
     public long ExpensesCard { get; init; }
     /// <summary>Cash put in (+) and taken out (−), net.</summary>
     public long CashIn { get; init; }
     public long CashOut { get; init; }
 
-    public long NetCash => CashIn - CashOut - ExpensesCash;
-    public long NetCard => -ExpensesCard;
+    public long NetCash => SalesCash - ReturnsCash + CashIn - CashOut - ExpensesCash;
+    public long NetCard => SalesCard - ReturnsCard - ExpensesCard;
     public long Total => NetCash + NetCard;
-    public long Revenue => 0;
+    /// <summary>Sales minus returns (cash and card).</summary>
+    public long Revenue => SalesCash + SalesCard - ReturnsCash - ReturnsCard;
+    public long Returns => ReturnsCash + ReturnsCard;
     public long Expenses => ExpensesCash + ExpensesCard;
 
     public static ShiftTotals From(IEnumerable<LedgerFact> facts)
@@ -44,6 +50,10 @@ public sealed record ShiftTotals
         long Net(LedgerType kind, PaymentMethod m) => rows.Where(r => r.Kind == kind && r.Method == m).Sum(r => r.Till);
         return new ShiftTotals
         {
+            SalesCash = Net(LedgerType.Sale, PaymentMethod.Cash),
+            SalesCard = Net(LedgerType.Sale, PaymentMethod.Card),
+            ReturnsCash = -Net(LedgerType.SaleReturn, PaymentMethod.Cash),
+            ReturnsCard = -Net(LedgerType.SaleReturn, PaymentMethod.Card),
             ExpensesCash = -Net(LedgerType.Expense, PaymentMethod.Cash),
             ExpensesCard = -Net(LedgerType.Expense, PaymentMethod.Card),
             CashIn = Net(LedgerType.CashIn, PaymentMethod.Cash),

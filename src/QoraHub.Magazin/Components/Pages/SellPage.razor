@@ -1,0 +1,338 @@
+@page "/sell"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@implements IDisposable
+@using QoraHub.Magazin.Modules.Sales
+@inject ProductService Products
+@inject SaleService Sales
+@inject ShiftService Shifts
+@inject ShiftGate Gate
+@inject ClubSettingsService Club
+@inject ActorService Actors
+@inject IJSRuntime JS
+@inject ILogger<SellPage> Log
+
+<PageTitle>@L["M1.Nav.Sell"]</PageTitle>
+<BarcodeScanner OnScan="OnScanAsync" />
+
+<header class="page-header">
+    <div>
+        <h1>@L["M1.Nav.Sell"]</h1>
+        <div class="page-sub">@L["M1.Sell.Sub"]</div>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-ghost" href="sales"><Icon Name="receipt" />@L["M1.Nav.Sales"]</a>
+    </div>
+</header>
+
+@if (_done is null) { <ErrorBanner Message="@_error" /> }
+@if (_notice is not null) { <div class="alert alert-info" data-test="sell-notice">@_notice</div> }
+@if (_loaded && !_shiftOpen) { <ShiftBanner /> }
+
+<div class="shop-layout sell-layout">
+    <section class="card">
+        <label class="search sell-search"><Icon Name="scan" />
+            <input id="sell-search" placeholder="@L["M1.Sell.Search"]" autocomplete="off" data-test="sell-search"
+                   @bind="_query" @bind:event="oninput" @bind:after="SearchAsync" @onkeydown="SearchKeyAsync" />
+        </label>
+        @if (_results.Count == 0)
+        {
+            <p class="muted small" style="margin-top:12px">@(string.IsNullOrWhiteSpace(_query) ? L["M1.Sell.SearchHint"] : L["M1.Sell.NothingFound"])</p>
+        }
+        else
+        {
+            <table class="table sell-results" data-test="sell-results">
+                <thead><tr><th>@L["M1.Product.Name"]</th><th class="num">@L["M1.Product.Price"]</th><th class="num">@L["M1.Product.Stock"]</th></tr></thead>
+                <tbody>
+                    @foreach (var p in _results)
+                    {
+                        <tr class="clickable" data-test="sell-result" @onclick="() => Add(p)">
+                            <td><div class="strong">@p.Name</div><div class="muted small mono">@(p.Code ?? "")@(p.Code is not null && p.Barcode is not null ? " · " : "")@(p.Barcode ?? "")</div></td>
+                            <td class="num">@Fmt.Money(p.Price) <span class="muted small">/ @Fmt.Unit(p.Unit)</span></td>
+                            <td class="num @(p.Low ? "text-warn" : "muted")">@(p.TrackStock ? Fmt.Qty(p.StockQty, p.Unit) : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+
+    <aside class="card cart" data-test="cart">
+        <div class="row-between"><h2><Icon Name="cart" /> @L["M1.Sell.Cart"]</h2>
+            @if (_cart.Count > 0) { <button class="btn btn-ghost btn-sm" data-test="cart-clear" @onclick="Clear">@L["M1.Sell.Clear"]</button> }
+        </div>
+        @if (_cart.Count == 0)
+        {
+            <p class="muted small">@L["M1.Sell.CartEmpty"]</p>
+        }
+        @foreach (var item in _cart)
+        {
+            var it = item;
+            <div class="cart-line" data-test="cart-line">
+                <div class="grow">
+                    <div class="strong">@it.P.Name</div>
+                    <div class="muted small">@Fmt.Money(it.P.Price) / @Fmt.Unit(it.P.Unit)
+                        @if (it.P.TrackStock && it.Valid && it.Qty > it.P.StockQty) { <span class="text-warn"> · @L["M1.Sell.StockLeft", Fmt.Qty(it.P.StockQty, it.P.Unit)]</span> }
+                    </div>
+                </div>
+                @if (it.P.Unit == ProductUnit.Piece) { <button class="icon-btn" data-test="qty-minus" @onclick="() => Step(it, -1)"><Icon Name="minus" /></button> }
+                <input class="input input-sm qty-input @(it.Valid ? null : "input-error")" inputmode="decimal" data-test="cart-qty" value="@it.Text" @onchange="e => SetQty(it, e.Value?.ToString())" />
+                <span class="muted small qty-unit">@Fmt.Unit(it.P.Unit)</span>
+                @if (it.P.Unit == ProductUnit.Piece) { <button class="icon-btn" data-test="qty-plus" @onclick="() => Step(it, 1)"><Icon Name="plus" /></button> }
+                <span class="cart-sum strong">@(it.Valid ? Fmt.Money(Qty.Amount(it.P.Price, it.Qty)) : "—")</span>
+                <button class="icon-btn" data-test="cart-remove" @onclick="() => _cart.Remove(it)"><Icon Name="x" /></button>
+            </div>
+        }
+        @if (_cart.Count > 0)
+        {
+            @if (_canDiscount)
+            {
+                <div class="field"><span>@L["M1.Sell.Discount"]</span>
+                    <div class="input-row">
+                        <input class="input input-money @(DiscountValid ? null : "input-error")" inputmode="numeric" placeholder="0" data-test="discount" @bind="_discountText" @bind:event="oninput" />
+                        <div class="segmented">
+                            <button type="button" class="segment @(!_discountPercent ? "active" : null)" @onclick="() => _discountPercent = false">@L["M1.Sell.Sum"]</button>
+                            <button type="button" class="segment @(_discountPercent ? "active" : null)" data-test="discount-percent" @onclick="() => _discountPercent = true">%</button>
+                        </div>
+                    </div>
+                </div>
+            }
+            <div class="sumbox">
+                @if (Discount > 0)
+                {
+                    <div class="row-between muted"><span>@L["M1.Receipt.Subtotal"]</span><span>@Fmt.Money(Subtotal)</span></div>
+                    <div class="row-between muted"><span>@L["M1.Sell.Discount"]</span><span>−@Fmt.Money(Discount)</span></div>
+                }
+                <div class="row-between"><span class="strong">@L["M1.Receipt.Total"]</span><span class="big-money" data-test="cart-total">@Fmt.Money(Total)</span></div>
+            </div>
+            <div class="field"><span>@L["Cash.Method"]</span><PaymentPicker @bind-Value="_method" Allowed="Methods" /></div>
+            @if (_method == PaymentMethod.Split)
+            {
+                <label class="field"><span>@L["M1.Sell.SplitCash"]</span>
+                    <input class="input input-money @(SplitValid ? null : "input-error")" inputmode="numeric" data-test="split-cash" @bind="_cashText" @bind:event="oninput" /></label>
+                <div class="muted small">@L["M1.Sell.SplitCard", Fmt.Money(Math.Max(0, Total - SplitCash))]</div>
+            }
+            @if (_method == PaymentMethod.Cash)
+            {
+                <label class="field"><span>@L["M1.Sell.Given"]</span>
+                    <input class="input input-money" inputmode="numeric" placeholder="@Fmt.Money(Total)" data-test="given" @bind="_givenText" @bind:event="oninput" /></label>
+                @if (Given > Total) { <div class="strong text-ok" data-test="change">@L["M1.Sell.ChangeIs", Fmt.Money(Given - Total)]</div> }
+            }
+            <button class="btn btn-primary btn-lg btn-block" data-test="sell-go" disabled="@(!CanSell)" @onclick="SellAsync">
+                <Icon Name="check" />@L["M1.Sell.Go", Fmt.Money(Total)]</button>
+        }
+    </aside>
+</div>
+
+<Modal Visible="_done is not null" VisibleChanged="v => { if (!v) NewReceipt(); }" Title="@L["M1.Sell.Done", _done?.Number ?? 0]" IconName="check" Width="420">
+    <ChildContent>
+        @if (_done is { } r)
+        {
+            <ReceiptView R="r" StoreName="@_store" Note="@_note" TimeZone="@_tz" Tendered="@_lastGiven" />
+        }
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-ghost" data-test="receipt-print" @onclick="PrintAsync"><Icon Name="receipt" />@L["M1.Receipt.Print"]</button>
+        <button class="btn btn-primary" data-test="receipt-new" @onclick="NewReceipt">@L["M1.Sell.Next"]</button>
+    </Footer>
+</Modal>
+
+@code {
+    private sealed class Item
+    {
+        public required ProductDto P { get; set; }
+        public long Qty { get; set; }
+        public string Text { get; set; } = "";
+        public bool Valid { get; set; } = true;
+    }
+
+    private static readonly IReadOnlyList<PaymentMethod> Methods = [PaymentMethod.Cash, PaymentMethod.Card, PaymentMethod.Split];
+
+    private readonly List<Item> _cart = [];
+    private IReadOnlyList<ProductDto> _results = [];
+    private string _query = "", _discountText = "", _cashText = "", _givenText = "", _store = "", _tz = "Asia/Tashkent";
+    private string? _error, _notice, _note;
+    private bool _loaded, _busy, _shiftOpen, _canDiscount, _discountPercent;
+    private PaymentMethod _method = PaymentMethod.Cash;
+    private ReceiptDto? _done;
+    private long? _lastGiven;
+    private Guid _operationId = Guid.NewGuid();
+
+    private long Subtotal => _cart.Where(i => i.Valid).Sum(i => Qty.Amount(i.P.Price, i.Qty));
+
+    private bool DiscountValid => DiscountRaw is not null && Discount <= Subtotal;
+
+    private long? DiscountRaw
+    {
+        get
+        {
+            var t = _discountText.Trim();
+            if (t.Length == 0) return 0;
+            if (_discountPercent)
+                return decimal.TryParse(t.Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var p) && p is >= 0 and <= 100
+                    ? Qty.Percent(Subtotal, p) : null;
+            return Fmt.TryParseMoney(t, out var a) ? a : null;
+        }
+    }
+
+    private long Discount => _canDiscount ? DiscountRaw ?? 0 : 0;
+    private long Total => Subtotal - Discount;
+    private long SplitCash => Fmt.TryParseMoney(_cashText, out var c) ? c : -1;
+    private bool SplitValid => SplitCash >= 0 && SplitCash <= Total;
+    private long Given => Fmt.TryParseMoney(_givenText, out var g) ? g : 0;
+
+    private bool CanSell => !_busy && _shiftOpen && _cart.Count > 0 && _cart.All(i => i.Valid) && DiscountValid && Total > 0
+                            && (_method != PaymentMethod.Split || SplitValid)
+                            && (_method != PaymentMethod.Cash || _givenText.Trim().Length == 0 || Given >= Total);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var actor = await Actors.RequireAsync(Permissions.SalesSell);
+            _canDiscount = actor.Has(Permissions.SalesDiscount);
+            var club = await Club.GetAsync();
+            (_store, _tz, _note) = (club.Name, club.TimeZone, club.Settings.ReceiptNote);
+            _shiftOpen = await Shifts.GetOpenAsync() is not null;
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        _loaded = true;
+        Gate.Changed += OnShiftChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await FocusSearchAsync();
+    }
+
+    private void OnShiftChanged() => _ = InvokeAsync(async () =>
+    {
+        try { _shiftOpen = await Shifts.GetOpenAsync() is not null; } catch (Exception) { }
+        StateHasChanged();
+    });
+
+    public void Dispose() => Gate.Changed -= OnShiftChanged;
+
+    private async Task SearchAsync()
+    {
+        try { _results = string.IsNullOrWhiteSpace(_query) ? [] : await Products.SearchAsync(_query, take: 30); }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+    }
+
+    /// <summary>Enter in the search box: an exact barcode/code goes to the cart; one result found goes to the cart.</summary>
+    private async Task SearchKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter" || string.IsNullOrWhiteSpace(_query)) return;
+        var exact = await Products.FindByBarcodeAsync(_query);
+        if (exact is not null) { Add(exact); return; }
+        await SearchAsync();
+        if (_results.Count == 1) Add(_results[0]);
+    }
+
+    private async Task OnScanAsync(string code)
+    {
+        _error = _notice = null;
+        try
+        {
+            var p = await Products.FindByBarcodeAsync(code);
+            if (p is null) { _notice = L["M1.Sell.NotFoundCode", code]; return; }
+            Add(p);
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+    }
+
+    private void Add(ProductDto p)
+    {
+        _error = _notice = null;
+        var existing = _cart.FirstOrDefault(i => i.P.Id == p.Id);
+        if (existing is not null && p.Unit == ProductUnit.Piece && existing.Valid)
+        {
+            existing.P = p;
+            Step(existing, 1);
+        }
+        else if (existing is null)
+        {
+            _cart.Add(new Item { P = p, Qty = Qty.Scale, Text = "1" });
+        }
+        _query = "";
+        _results = [];
+        _ = FocusSearchAsync();
+    }
+
+    private void Step(Item it, int units)
+    {
+        var q = it.Qty + units * Qty.Scale;
+        if (q <= 0) { _cart.Remove(it); return; }
+        it.Qty = q;
+        it.Text = Qty.Number(q);
+        it.Valid = true;
+    }
+
+    private void SetQty(Item it, string? text)
+    {
+        it.Text = text ?? "";
+        it.Valid = Qty.TryParse(text, it.P.Unit, out var q);
+        if (it.Valid) it.Qty = q;
+    }
+
+    private void Clear()
+    {
+        _cart.Clear();
+        _discountText = _cashText = _givenText = "";
+        _method = PaymentMethod.Cash;
+        _error = _notice = null;
+    }
+
+    private async Task SellAsync()
+    {
+        _busy = true;
+        _error = _notice = null;
+        try
+        {
+            var request = new SaleRequest(_cart.Select(i => new CartLine(i.P.Id, i.Qty, i.P.Price)).ToList(), Discount, _method,
+                _method == PaymentMethod.Split ? SplitCash : 0);
+            var result = await Sales.SellAsync(_operationId, request);
+            _operationId = Guid.NewGuid();
+            _lastGiven = _method == PaymentMethod.Cash && Given > 0 ? Given : null;
+            _done = await Sales.GetReceiptAsync(result.Id);
+        }
+        catch (Exception ex)
+        {
+            _error = UiErrors.Message(L, ex, Log);
+            if (ex is QoraHub.Magazin.Infrastructure.DomainException de)
+            {
+                _operationId = Guid.NewGuid();
+                if (de.Code == ErrorCodes.PriceChanged) await RefreshCartAsync();
+            }
+        }
+        finally { _busy = false; }
+    }
+
+    /// <summary>The price of a product changed while it was in the cart: the cart takes the new prices (the seller sees the new total).</summary>
+    private async Task RefreshCartAsync()
+    {
+        foreach (var it in _cart.ToList())
+        {
+            try { it.P = await Products.GetAsync(it.P.Id); }
+            catch (QoraHub.Magazin.Infrastructure.DomainException) { _cart.Remove(it); }
+        }
+    }
+
+    private async Task PrintAsync()
+    {
+        try { await JS.InvokeVoidAsync("qorahub.printReceipt"); } catch (JSException) { }
+    }
+
+    private void NewReceipt()
+    {
+        _done = null;
+        _lastGiven = null;
+        Clear();
+        _ = FocusSearchAsync();
+    }
+
+    private async Task FocusSearchAsync()
+    {
+        try { await JS.InvokeVoidAsync("qorahub.focus", "#sell-search"); } catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { }
+    }
+}

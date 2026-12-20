@@ -1,0 +1,51 @@
+@using QoraHub.Magazin.Modules.Sales
+@* Stage 1: a receipt as printed on a receipt printer (58/80 mm) or on A4. Only .receipt-paper is printed (see app.css @media print). *@
+<div class="receipt-paper @(Print ? "receipt-print" : null)" data-test="receipt">
+    <div class="rc-center rc-strong">@StoreName</div>
+    @if (!string.IsNullOrWhiteSpace(Note))
+    {
+        <div class="rc-center rc-note">@Note</div>
+    }
+    <div class="rc-row"><span>@L["M1.Receipt.No", R.Number]</span><span>@Fmt.Date(R.OccurredAt, TimeZone) @Fmt.Time(R.OccurredAt, TimeZone)</span></div>
+    @if (R.EmployeeName is { } who) { <div class="rc-row"><span>@L["M1.Receipt.Seller"]</span><span>@who</span></div> }
+    <div class="rc-line"></div>
+    @foreach (var l in R.Lines)
+    {
+        <div class="rc-item">@l.Name</div>
+        <div class="rc-row rc-sub"><span>@Fmt.Qty(l.Qty, l.Unit) × @Fmt.Money(l.Price)</span><span>@Fmt.Money(l.Gross)</span></div>
+        @if (l.ReturnedQty > 0)
+        {
+            <div class="rc-row rc-sub rc-ret"><span>@L["M1.Receipt.LineReturned", Fmt.Qty(l.ReturnedQty, l.Unit)]</span><span>−@Fmt.Money(l.ReturnedAmount)</span></div>
+        }
+    }
+    <div class="rc-line"></div>
+    @if (R.Discount > 0)
+    {
+        <div class="rc-row"><span>@L["M1.Receipt.Subtotal"]</span><span>@Fmt.Money(R.Subtotal)</span></div>
+        <div class="rc-row"><span>@L["M1.Sell.Discount"]</span><span>−@Fmt.Money(R.Discount)</span></div>
+    }
+    <div class="rc-row rc-total"><span>@L["M1.Receipt.Total"]</span><span>@Fmt.Money(R.Total)</span></div>
+    @if (R.CashAmount > 0) { <div class="rc-row"><span>@L["Pay.Cash"]</span><span>@Fmt.Money(R.CashAmount)</span></div> }
+    @if (R.CardAmount > 0) { <div class="rc-row"><span>@L["Pay.Card"]</span><span>@Fmt.Money(R.CardAmount)</span></div> }
+    @if (Tendered is { } given && given > R.CashAmount && R.CashAmount > 0)
+    {
+        <div class="rc-row"><span>@L["M1.Sell.Given"]</span><span>@Fmt.Money(given)</span></div>
+        <div class="rc-row"><span>@L["M1.Sell.Change"]</span><span>@Fmt.Money(given - R.CashAmount)</span></div>
+    }
+    @if (R.Returned > 0)
+    {
+        <div class="rc-row rc-ret"><span>@L["M1.Receipt.Returned"]</span><span>−@Fmt.Money(R.Returned)</span></div>
+    }
+    <div class="rc-line"></div>
+    <div class="rc-center rc-note">@L["M1.Receipt.Thanks"]</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ReceiptDto R { get; set; } = default!;
+    [Parameter] public string StoreName { get; set; } = "";
+    [Parameter] public string? Note { get; set; }
+    [Parameter] public string TimeZone { get; set; } = "Asia/Tashkent";
+    [Parameter] public long? Tendered { get; set; }
+    /// <summary>This copy is the one the printer gets.</summary>
+    [Parameter] public bool Print { get; set; } = true;
+}

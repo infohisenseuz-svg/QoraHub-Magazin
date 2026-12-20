@@ -76,6 +76,7 @@
     <section class="kpi-row">
         <div class="kpi kpi-big ok"><div class="row-between"><span class="kpi-label">@L["Money.CashInTill"]</span><Icon Name="cash" /></div><div class="kpi-value" data-test="cash-in-till">@Fmt.Money(s.OpeningCash + t.NetCash)</div><div class="kpi-sub">@L["Cash.WithOpening", Fmt.Money(s.OpeningCash)]</div></div>
         <div class="kpi kpi-big info"><div class="row-between"><span class="kpi-label">@L["Money.Card"]</span><Icon Name="card" /></div><div class="kpi-value">@Fmt.Money(t.NetCard)</div><div class="kpi-sub">@L["Cash.ForShift"]</div></div>
+        <div class="kpi kpi-big accent"><div class="row-between"><span class="kpi-label">@L["M1.Home.Revenue"]</span><Icon Name="cart" /></div><div class="kpi-value" data-test="cash-revenue">@Fmt.Money(t.Revenue)</div><div class="kpi-sub">@L["M1.Cash.Returns", Fmt.Money(t.Returns)]</div></div>
         <div class="kpi kpi-big danger"><div class="row-between"><span class="kpi-label">@L["Money.Expenses"]</span><Icon Name="down" /></div><div class="kpi-value">@Fmt.Money(t.ExpensesCash + t.ExpensesCard)</div><div class="kpi-sub">@L["Cash.ForShift"]</div></div>
         <div class="kpi kpi-big warn"><div class="row-between"><span class="kpi-label">@L["Mag.Cash.Moves"]</span><Icon Name="wallet" /></div><div class="kpi-value" data-test="cash-moves">@Fmt.SignedMoney(t.CashIn - t.CashOut)</div><div class="kpi-sub">@L["Mag.Cash.MovesSplit", Fmt.Money(t.CashIn), Fmt.Money(t.CashOut)]</div></div>
     </section>

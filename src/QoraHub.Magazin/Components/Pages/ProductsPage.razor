@@ -1,0 +1,359 @@
+@page "/products"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using QoraHub.Magazin.Modules.Sales
+@inject ProductService Products
+@inject ProductExcelService Excel
+@inject ActorService Actors
+@inject ClubSettingsService Club
+@inject IJSRuntime JS
+@inject ILogger<ProductsPage> Log
+
+<PageTitle>@L["M1.Nav.Products"]</PageTitle>
+@if (_edit is not null) { <BarcodeScanner OnScan="code => _form.Barcode = code" /> }
+
+<header class="page-header">
+    <div>
+        <h1>@L["M1.Nav.Products"]</h1>
+        <div class="page-sub">@L["M1.Products.Sub", _count]</div>
+    </div>
+    <div class="page-actions">
+        @if (_canManage)
+        {
+            <button class="btn btn-ghost" data-test="products-export" disabled="@_busy" @onclick="ExportAsync"><Icon Name="down" />@L["M1.Products.Export"]</button>
+            <FileButton Accept=".xlsx" Text="@L["M1.Products.Import"]" IconName="up" Disabled="@_busy" OnChange="ImportAsync" data-test="products-import" />
+            <button class="btn btn-primary" data-test="product-new" @onclick="OpenNew"><Icon Name="plus" />@L["M1.Products.New"]</button>
+        }
+    </div>
+</header>
+
+@if (_edit is null && _adjust is null && _history is null) { <ErrorBanner Message="@_error" /> }
+@if (_notice is not null) { <div class="alert alert-success" data-test="products-notice">@_notice</div> }
+@if (_import is { } imp)
+{
+    <div class="alert @(imp.Errors.Count == 0 ? "alert-success" : "alert-warn")" data-test="import-result">
+        <div>@L["M1.Import.Result", imp.Created, imp.Updated, imp.Unchanged, imp.Errors.Count]</div>
+        @foreach (var e in imp.Errors.Take(20)) { <div class="small">@L["M1.Import.RowError", e.Row, e.Error]</div> }
+        @if (imp.Errors.Count > 20) { <div class="small">…</div> }
+    </div>
+}
+@if (_canManage && _count == 0 && _loaded && string.IsNullOrEmpty(_query))
+{
+    <section class="card"><h2>@L["M1.Products.EmptyTitle"]</h2><p class="muted">@L["M1.Products.EmptyText"]</p></section>
+}
+
+<section class="card table-card">
+    <div class="table-toolbar">
+        <label class="search grow"><Icon Name="search" /><input placeholder="@L["M1.Products.Search"]" data-test="products-search" @bind="_query" @bind:event="oninput" @bind:after="LoadAsync" /></label>
+        <label class="check"><input type="checkbox" @bind="_showArchived" @bind:after="LoadAsync" /><span>@L["M1.Products.ShowArchived"]</span></label>
+    </div>
+    <table class="table" data-test="products-table">
+        <thead><tr>
+            <th>@L["M1.Product.Name"]</th><th>@L["M1.Product.Barcode"]</th><th class="num">@L["M1.Product.Price"]</th>
+            @if (_canCosts) { <th class="num">@L["M1.Product.Cost"]</th> }
+            <th class="num">@L["M1.Product.Stock"]</th><th></th>
+        </tr></thead>
+        <tbody>
+            @foreach (var p in _rows)
+            {
+                var row = p;
+                <tr class="@(p.Archived ? "row-muted" : null)" data-test="product-row">
+                    <td><div class="strong">@p.Name</div>@if (p.Code is not null) { <div class="muted small mono">@p.Code</div> }</td>
+                    <td class="mono muted">@p.Barcode</td>
+                    <td class="num">@Fmt.Money(p.Price) <span class="muted small">/ @Fmt.Unit(p.Unit)</span></td>
+                    @if (_canCosts)
+                    {
+                        <td class="num muted">@Fmt.Money(p.CostPrice)@if (p.CostPrice > 0 && p.Price > 0) { <span class="small"> · @Markup(p)%</span> }</td>
+                    }
+                    <td class="num @(p.Low ? "text-warn strong" : null)">@(p.TrackStock ? Fmt.Qty(p.StockQty, p.Unit) : L["M1.Product.NotTracked"].Value)</td>
+                    <td class="row-actions">
+                        @if (_canManage) { <button class="btn btn-ghost btn-sm" data-test="product-edit" @onclick="() => OpenEdit(row)"><Icon Name="edit" /></button> }
+                        @if (_canStock && p.TrackStock && !p.Archived) { <button class="btn btn-ghost btn-sm" data-test="product-adjust" @onclick="() => OpenAdjust(row)">±</button> }
+                        @if (_canManage) { <button class="btn btn-ghost btn-sm" data-test="product-history" @onclick="() => OpenHistoryAsync(row)"><Icon Name="list" /></button> }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="table-footer">@L["M1.Products.Shown", _rows.Count]@if (_rows.Count >= Take) { <span class="muted"> · @L["M1.Products.Narrow"]</span> }</div>
+</section>
+
+<Modal Visible="_edit is not null" VisibleChanged="v => { if (!v) _edit = null; }" Title="@(_edit == Guid.Empty ? L["M1.Products.New"] : L["M1.Products.Edit"])" IconName="box" Width="560">
+    <ChildContent>
+        <div class="form-grid">
+            <label class="field" style="grid-column:1/-1"><span>@L["M1.Product.Name"]</span><input class="input" maxlength="200" data-test="f-name" @bind="_form.Name" @bind:event="oninput" /></label>
+            <label class="field"><span>@L["M1.Product.Barcode"]</span><input class="input mono" maxlength="64" placeholder="@L["M1.Product.BarcodeHint"]" data-test="f-barcode" @bind="_form.Barcode" /></label>
+            <label class="field"><span>@L["M1.Product.Code"]</span><input class="input mono" maxlength="50" data-test="f-code" @bind="_form.Code" /></label>
+        </div>
+        <div class="field"><span>@L["M1.Product.Unit"]</span>
+            <div class="segmented">
+                @foreach (var u in Enum.GetValues<ProductUnit>())
+                {
+                    var unit = u;
+                    <button type="button" class="segment @(_form.Unit == u ? "active" : null)" data-test="@("f-unit-" + u)" @onclick="() => _form.Unit = unit">@L["M1.Unit." + u]</button>
+                }
+            </div>
+            @if (_form.Unit != ProductUnit.Piece) { <span class="muted small">@L["M1.Product.WeightHint"]</span> }
+        </div>
+        <div class="form-grid">
+            <label class="field"><span>@L["M1.Product.PricePer", Fmt.Unit(_form.Unit)]</span><input class="input input-money" inputmode="numeric" data-test="f-price" @bind="_form.Price" @bind:event="oninput" /></label>
+            @if (_canCosts)
+            {
+                <label class="field"><span>@L["M1.Product.CostPer", Fmt.Unit(_form.Unit)]</span><input class="input input-money" inputmode="numeric" data-test="f-cost" @bind="_form.Cost" @bind:event="oninput" /></label>
+            }
+        </div>
+        <label class="check"><input type="checkbox" data-test="f-track" @bind="_form.Track" /><span>@L["M1.Product.Track"]</span></label>
+        @if (_form.Track)
+        {
+            <div class="form-grid">
+                @if (_edit == Guid.Empty)
+                {
+                    <label class="field"><span>@L["M1.Product.InitialStock", Fmt.Unit(_form.Unit)]</span><input class="input" inputmode="decimal" placeholder="0" data-test="f-stock" @bind="_form.Stock" /></label>
+                }
+                <label class="field"><span>@L["M1.Product.MinStock", Fmt.Unit(_form.Unit)]</span><input class="input" inputmode="decimal" data-test="f-min" @bind="_form.Min" /></label>
+            </div>
+        }
+        <ErrorBanner Message="@_error" />
+    </ChildContent>
+    <Footer>
+        @if (_edit is { } id && id != Guid.Empty)
+        {
+            <button class="btn btn-danger-ghost" data-test="f-archive" disabled="@_busy" @onclick="() => ArchiveAsync(id, !_formArchived)">@(_formArchived ? L["M1.Products.Restore"] : L["M1.Products.Archive"])</button>
+        }
+        <span class="grow"></span>
+        <button class="btn btn-ghost" @onclick="() => _edit = null">@L["Common.Cancel"]</button>
+        <button class="btn btn-primary" data-test="f-save" disabled="@_busy" @onclick="SaveAsync">@L["Common.Save"]</button>
+    </Footer>
+</Modal>
+
+<Modal Visible="_adjust is not null" VisibleChanged="v => { if (!v) _adjust = null; }" Title="@L["M1.Stock.Title"]" Subtitle="@_adjust?.Name" IconName="box">
+    <ChildContent>
+        @if (_adjust is { } a)
+        {
+            <div class="muted">@L["M1.Stock.Now", Fmt.Qty(a.StockQty, a.Unit)]</div>
+            <div class="opt-grid">
+                <button type="button" class="opt @(_adjMinus ? "active" : null)" data-test="adj-minus" @onclick="() => _adjMinus = true">@L["M1.Stock.Minus"]</button>
+                <button type="button" class="opt @(!_adjMinus ? "active" : null)" data-test="adj-plus" @onclick="() => _adjMinus = false">@L["M1.Stock.Plus"]</button>
+            </div>
+            <label class="field"><span>@L["M1.Stock.Qty", Fmt.Unit(a.Unit)]</span><input class="input" inputmode="decimal" data-test="adj-qty" @bind="_adjQty" @bind:event="oninput" /></label>
+            @if (AdjDelta is { } d) { <div class="muted small">@L["M1.Stock.After", Fmt.Qty(a.StockQty + d, a.Unit)]</div> }
+            <div class="chips">
+                @foreach (var r in (_adjMinus ? new[] { "M1.Stock.ReasonDamaged", "M1.Stock.ReasonShort", "M1.Stock.ReasonRecount" } : new[] { "M1.Stock.ReasonFound", "M1.Stock.ReasonRecount", "M1.Stock.ReasonArrived" }))
+                {
+                    var text = L[r].Value;
+                    <button type="button" class="chip @(_adjReason == text ? "active" : null)" @onclick="() => _adjReason = text">@text</button>
+                }
+            </div>
+            <label class="field"><span>@L["M1.Stock.Reason"]</span><input class="input" maxlength="200" data-test="adj-reason" @bind="_adjReason" @bind:event="oninput" /></label>
+        }
+        <ErrorBanner Message="@_error" />
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-ghost" @onclick="() => _adjust = null">@L["Common.Cancel"]</button>
+        <button class="btn btn-primary" data-test="adj-go" disabled="@(_busy || AdjDelta is null || string.IsNullOrWhiteSpace(_adjReason))" @onclick="AdjustAsync">@L["Common.Save"]</button>
+    </Footer>
+</Modal>
+
+<Modal Visible="_history is not null" VisibleChanged="v => { if (!v) _history = null; }" Title="@L["M1.Stock.History"]" Subtitle="@_historyName" IconName="list" Width="640">
+    <ChildContent>
+        @if (_history is { } h)
+        {
+            @if (h.Count == 0) { <p class="muted">@L["M1.Stock.NoHistory"]</p> }
+            <table class="table">
+                <thead><tr><th>@L["Common.Time"]</th><th>@L["Cash.Operation"]</th><th class="num">@L["M1.Stock.Change"]</th><th class="num">@L["M1.Product.Stock"]</th><th>@L["Cash.Employee"]</th></tr></thead>
+                <tbody>
+                    @foreach (var m in h)
+                    {
+                        <tr>
+                            <td class="mono muted">@Fmt.DateTime(m.OccurredAt, _tz)</td>
+                            <td>@L["M1.Move." + m.Kind]@(m.SaleNumber is { } n ? $" №{n}" : "")@(m.Comment is { } c ? " · " + c : "")</td>
+                            <td class="num @(m.QtyDelta < 0 ? "text-danger" : "text-ok")">@(m.QtyDelta > 0 ? "+" : "")@Fmt.Qty(m.QtyDelta, _historyUnit)</td>
+                            <td class="num">@Fmt.Qty(m.StockAfter, _historyUnit)</td>
+                            <td class="muted">@m.EmployeeName</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </ChildContent>
+</Modal>
+
+@code {
+    private const int Take = 200;
+
+    private sealed class Form
+    {
+        public string Name { get; set; } = "";
+        public string? Barcode { get; set; }
+        public string? Code { get; set; }
+        public ProductUnit Unit { get; set; }
+        public string Price { get; set; } = "";
+        public string Cost { get; set; } = "";
+        public bool Track { get; set; } = true;
+        public string Stock { get; set; } = "";
+        public string Min { get; set; } = "";
+    }
+
+    private IReadOnlyList<ProductDto> _rows = [];
+    private string _query = "", _tz = "Asia/Tashkent", _adjQty = "";
+    private string? _error, _notice, _adjReason, _historyName;
+    private bool _loaded, _busy, _canManage, _canCosts, _canStock, _showArchived, _adjMinus = true, _formArchived;
+    private int _count;
+    private Guid? _edit;
+    private Form _form = new();
+    private ProductDto? _adjust;
+    private IReadOnlyList<StockMoveDto>? _history;
+    private ProductUnit _historyUnit;
+    private ImportResult? _import;
+    private Guid _operationId = Guid.NewGuid();
+
+    private long? AdjDelta => _adjust is { } a && Qty.TryParse(_adjQty, a.Unit, out var q) ? (_adjMinus ? -q : q) : null;
+
+    private static string Markup(ProductDto p) => p.CostPrice <= 0 ? "" : Math.Round((p.Price - p.CostPrice) * 100m / p.CostPrice).ToString("0");
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var actor = await Actors.RequireAsync();
+            if (!actor.Has(Permissions.ProductsManage) && !actor.Has(Permissions.SalesSell)) throw new QoraHub.Magazin.Infrastructure.DomainException(ErrorCodes.Forbidden);
+            _canManage = actor.Has(Permissions.ProductsManage);
+            _canCosts = actor.Has(Permissions.ProductsCosts);
+            _canStock = actor.Has(Permissions.StockWriteOff);
+            _tz = (await Club.GetAsync()).TimeZone;
+            await LoadAsync();
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        _loaded = true;
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _rows = await Products.SearchAsync(_query, _showArchived, Take);
+            if (_canManage) _count = await Products.CountAsync();
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+    }
+
+    private void OpenNew()
+    {
+        _error = _notice = null;
+        _form = new Form();
+        _edit = Guid.Empty;
+        _operationId = Guid.NewGuid();
+    }
+
+    private void OpenEdit(ProductDto p)
+    {
+        _error = _notice = null;
+        _form = new Form
+        {
+            Name = p.Name, Barcode = p.Barcode, Code = p.Code, Unit = p.Unit, Price = Fmt.Money(p.Price), Cost = Fmt.Money(p.CostPrice),
+            Track = p.TrackStock, Min = p.MinStockQty is { } m ? Qty.Number(m) : "",
+        };
+        _formArchived = p.Archived;
+        _edit = p.Id;
+    }
+
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        if (!Fmt.TryParseMoney(_form.Price, out var price) || _form.Price.Trim().Length == 0) throw new QoraHub.Magazin.Infrastructure.DomainException(ErrorCodes.AmountInvalid);
+        long? cost = null;
+        if (_canCosts && _form.Cost.Trim().Length > 0)
+        {
+            if (!Fmt.TryParseMoney(_form.Cost, out var c)) throw new QoraHub.Magazin.Infrastructure.DomainException(ErrorCodes.AmountInvalid);
+            cost = c;
+        }
+        long? min = null;
+        if (_form.Track && _form.Min.Trim().Length > 0)
+        {
+            if (!Qty.TryParse(_form.Min, _form.Unit, out var m, allowZero: true)) throw new QoraHub.Magazin.Infrastructure.DomainException(ErrorCodes.ValidationFailed);
+            min = m;
+        }
+        long stock = 0;
+        if (_edit == Guid.Empty && _form.Track && _form.Stock.Trim().Length > 0 && !Qty.TryParse(_form.Stock, _form.Unit, out stock, allowZero: true))
+            throw new QoraHub.Magazin.Infrastructure.DomainException(ErrorCodes.ValidationFailed);
+        var input = new ProductInput(_form.Name, _form.Code, _form.Barcode, _form.Unit, price, cost, _form.Track, min, stock);
+        if (_edit == Guid.Empty) await Products.CreateAsync(_operationId, input);
+        else await Products.UpdateAsync(_edit!.Value, input);
+        _notice = L["M1.Products.Saved", _form.Name.Trim()];
+        _edit = null;
+    });
+
+    private Task ArchiveAsync(Guid id, bool archived) => RunAsync(async () =>
+    {
+        await Products.SetArchivedAsync(id, archived);
+        _edit = null;
+    });
+
+    private void OpenAdjust(ProductDto p)
+    {
+        _error = _notice = null;
+        _adjust = p;
+        _adjQty = "";
+        _adjReason = null;
+        _adjMinus = true;
+        _operationId = Guid.NewGuid();
+    }
+
+    private Task AdjustAsync() => RunAsync(async () =>
+    {
+        await Products.AdjustStockAsync(_operationId, _adjust!.Id, AdjDelta!.Value, _adjReason ?? "");
+        _adjust = null;
+    });
+
+    private async Task OpenHistoryAsync(ProductDto p)
+    {
+        _error = null;
+        try
+        {
+            _historyName = p.Name;
+            _historyUnit = p.Unit;
+            _history = await Products.HistoryAsync(p.Id);
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+    }
+
+    private async Task ExportAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var f = await Excel.ExportAsync();
+            await JS.InvokeVoidAsync("qorahub.download", f.Name, f.Base64, QoraHub.Magazin.Infrastructure.ExcelBook.ContentType);
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        finally { _busy = false; }
+    }
+
+    private Task ImportAsync(InputFileChangeEventArgs e) => RunAsync(async () =>
+    {
+        _import = null;
+        await using var stream = e.File.OpenReadStream(ProductExcelService.MaxBytes);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        ms.Position = 0;
+        _import = await Excel.ImportAsync(Guid.NewGuid(), ms);
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        _error = _notice = null;
+        try
+        {
+            await action();
+            _operationId = Guid.NewGuid();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = UiErrors.Message(L, ex, Log);
+            if (ex is QoraHub.Magazin.Infrastructure.DomainException) _operationId = Guid.NewGuid();
+        }
+        finally { _busy = false; }
+    }
+}

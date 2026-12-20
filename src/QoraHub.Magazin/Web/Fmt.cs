@@ -50,6 +50,34 @@ public static class Fmt
         return minutes < 60 ? $"{Math.Max(0, minutes)} {m}" : minutes % 60 == 0 ? $"{minutes / 60} {h}" : $"{minutes / 60} {h} {minutes % 60} {m}"; // 0.94: «0 мин», not «0 ч»
     }
 
+    /// <summary>Stage 1: «3 шт», «350 г», «1,25 кг», «500 мл», «2 л» (Uzbek: dona, g, kg, ml, l).</summary>
+    public static string Qty(long qty, Modules.Sales.ProductUnit unit)
+    {
+        var sign = qty < 0 ? "−" : "";
+        var a = Math.Abs(qty);
+        return unit switch
+        {
+            Modules.Sales.ProductUnit.Kilogram when a < Modules.Sales.Qty.Scale => $"{sign}{a} {(Uz ? "g" : "г")}",
+            Modules.Sales.ProductUnit.Liter when a < Modules.Sales.Qty.Scale => $"{sign}{a} {(Uz ? "ml" : "мл")}",
+            _ => $"{sign}{Group(Modules.Sales.Qty.Number(a))} {Unit(unit)}",
+        };
+    }
+
+    /// <summary>«шт», «кг», «л» — for «цена за кг».</summary>
+    public static string Unit(Modules.Sales.ProductUnit unit) => unit switch
+    {
+        Modules.Sales.ProductUnit.Kilogram => Uz ? "kg" : "кг",
+        Modules.Sales.ProductUnit.Liter => Uz ? "l" : "л",
+        _ => Uz ? "dona" : "шт",
+    };
+
+    private static string Group(string number)
+    {
+        var parts = number.Split(',');
+        var whole = long.Parse(parts[0], CultureInfo.InvariantCulture).ToString("#,0", MoneyFormat);
+        return parts.Length > 1 ? whole + "," + parts[1] : whole;
+    }
+
     private static bool Uz => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "uz";
 
     public static string Phone(string? e164) =>

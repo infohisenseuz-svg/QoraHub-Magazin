@@ -608,7 +608,7 @@
   <data name="Error.already_processed" xml:space="preserve"><value>Эта операция уже выполнена.</value></data>
   <data name="Error.amount_invalid" xml:space="preserve"><value>Введите корректную сумму.</value></data>
   <data name="Error.backup_failed" xml:space="preserve"><value>Резервная копия не создана.</value></data>
-  <data name="Error.barcode_invalid" xml:space="preserve"><value>Это не штрих-код: нужно от 3 до 48 латинских букв или цифр.</value></data>
+  <data name="Error.barcode_invalid" xml:space="preserve"><value>Штрихкод — без пробелов, не длиннее 64 знаков.</value></data>
   <data name="Error.barcode_taken" xml:space="preserve"><value>Штрих-код {0} уже есть у товара «{1}».</value></data>
   <data name="Error.birth_date_locked" xml:space="preserve"><value>Дату рождения уже указали — изменить её может только владелец.</value></data>
   <data name="Error.booking_in_past" xml:space="preserve"><value>Нельзя забронировать на прошедшее время.</value></data>
@@ -652,7 +652,7 @@
   <data name="Error.game_path_not_allowed" xml:space="preserve"><value>Эта папка не разрешена. Добавьте её в «Разрешённые папки» (целый диск добавить нельзя).</value></data>
   <data name="Error.game_starting" xml:space="preserve"><value>Игра уже запускается — подождите немного.</value></data>
   <data name="Error.guest_contact_required" xml:space="preserve"><value>Для игры поминутно с оплатой после игры укажите имя или телефон гостя.</value></data>
-  <data name="Error.import_invalid" xml:space="preserve"><value>Файл пустой или в нём слишком много строк.</value></data>
+  <data name="Error.import_invalid" xml:space="preserve"><value>Файл не прочитан: нужен .xlsx (до 20 000 строк), в первой строке — столбцы «Название» и «Цена».</value></data>
   <data name="Error.install_place_not_found" xml:space="preserve"><value>Место ПК с номером {0} не создать: это имя уже у другого места. Впишите другой номер.</value></data>
   <data name="Error.insufficient_balance" xml:space="preserve"><value>Недостаточно средств на балансе.</value></data>
   <data name="Error.insufficient_bonus" xml:space="preserve"><value>Недостаточно бонусов.</value></data>
@@ -698,9 +698,11 @@
   <data name="Error.place_unavailable" xml:space="preserve"><value>Место недоступно.</value></data>
   <data name="Error.postpaid_finish_required" xml:space="preserve"><value>Это сессия «поминутно, после игры» — завершите её с расчётом.</value></data>
   <data name="Error.postpaid_guests_only" xml:space="preserve"><value>Оплата после игры — только для гостей. Клиент с аккаунтом играет поминутно с баланса.</value></data>
+  <data name="Error.price_changed" xml:space="preserve"><value>Цена товара «{0}» изменилась. В чеке уже новая цена — проверьте сумму и нажмите «Продать» ещё раз.</value></data>
   <data name="Error.product_inactive" xml:space="preserve"><value>Товар «{0}» снят с продажи.</value></data>
   <data name="Error.referral_code_invalid" xml:space="preserve"><value>Код друга не найден.</value></data>
   <data name="Error.registration_off" xml:space="preserve"><value>Регистрация клиентов выключена в настройках.</value></data>
+  <data name="Error.return_too_much" xml:space="preserve"><value>По товару «{0}» нельзя вернуть больше, чем купили.</value></data>
   <data name="Error.role_in_use" xml:space="preserve"><value>Роль назначена сотрудникам. Сначала смените им роль.</value></data>
   <data name="Error.role_name_taken" xml:space="preserve"><value>Роль с таким названием уже есть.</value></data>
   <data name="Error.sale_not_completed" xml:space="preserve"><value>Эта продажа уже отменена.</value></data>
@@ -1018,6 +1020,8 @@
   <data name="Ledger.Minutes" xml:space="preserve"><value>{0} мин</value></data>
   <data name="Ledger.Reversal" xml:space="preserve"><value>Возврат / сторно</value></data>
   <data name="Ledger.Running" xml:space="preserve"><value>идёт</value></data>
+  <data name="Ledger.Sale" xml:space="preserve"><value>Продажа</value></data>
+  <data name="Ledger.SaleReturn" xml:space="preserve"><value>Возврат товара</value></data>
   <data name="Ledger.SessionChargeBalance" xml:space="preserve"><value>Игра (с баланса)</value></data>
   <data name="Ledger.SessionChargeBonus" xml:space="preserve"><value>Сессия бонусами</value></data>
   <data name="Ledger.SessionChargeDirect" xml:space="preserve"><value>Игра</value></data>
@@ -1096,9 +1100,133 @@
   <data name="Loyalty.VisitBonus" xml:space="preserve"><value>Бонус за визиты</value></data>
   <data name="Loyalty.VisitEvery" xml:space="preserve"><value>Каждый N-й визит (0 — выключено)</value></data>
   <data name="Loyalty.VisitHint" xml:space="preserve"><value>Визит — это любая сессия клиента. Бонусы начисляются при старте, при отмене сессии — списываются обратно.</value></data>
+  <data name="M1.Cash.Returns" xml:space="preserve"><value>возвраты {0}</value></data>
+  <data name="M1.Home.LowTitle" xml:space="preserve"><value>Заканчивается</value></data>
+  <data name="M1.Home.Revenue" xml:space="preserve"><value>Выручка смены</value></data>
+  <data name="M1.Home.RevenueSplit" xml:space="preserve"><value>наличные {0} · карта {1}</value></data>
+  <data name="M1.Import.BadPrice" xml:space="preserve"><value>цена — целое число сумов</value></data>
+  <data name="M1.Import.BadRow" xml:space="preserve"><value>нет названия или неверные данные</value></data>
+  <data name="M1.Import.BadStock" xml:space="preserve"><value>неверный остаток</value></data>
+  <data name="M1.Import.BadUnit" xml:space="preserve"><value>единица должна быть шт, кг или л</value></data>
+  <data name="M1.Import.Comment" xml:space="preserve"><value>Загрузка из Excel</value></data>
+  <data name="M1.Import.DuplicateBarcode" xml:space="preserve"><value>этот штрихкод уже есть выше в файле</value></data>
+  <data name="M1.Import.Result" xml:space="preserve"><value>Из Excel: новых {0}, изменено {1}, без изменений {2}, с ошибкой {3}.</value></data>
+  <data name="M1.Import.RowError" xml:space="preserve"><value>Строка {0}: {1}</value></data>
+  <data name="M1.Move.Adjust" xml:space="preserve"><value>Поправка</value></data>
+  <data name="M1.Move.Initial" xml:space="preserve"><value>Начальный остаток</value></data>
+  <data name="M1.Move.Return" xml:space="preserve"><value>Возврат</value></data>
+  <data name="M1.Move.Sale" xml:space="preserve"><value>Продажа</value></data>
+  <data name="M1.Nav.Products" xml:space="preserve"><value>Товары</value></data>
+  <data name="M1.Nav.Sales" xml:space="preserve"><value>Чеки</value></data>
+  <data name="M1.Nav.Sell" xml:space="preserve"><value>Продажа</value></data>
+  <data name="M1.Product.Barcode" xml:space="preserve"><value>Штрихкод</value></data>
+  <data name="M1.Product.BarcodeHint" xml:space="preserve"><value>Отсканируйте или впишите</value></data>
+  <data name="M1.Product.Code" xml:space="preserve"><value>Артикул</value></data>
+  <data name="M1.Product.Cost" xml:space="preserve"><value>Закупка</value></data>
+  <data name="M1.Product.CostPer" xml:space="preserve"><value>Закупка за 1 {0}</value></data>
+  <data name="M1.Product.InitialStock" xml:space="preserve"><value>Сейчас на складе, {0}</value></data>
+  <data name="M1.Product.MinStock" xml:space="preserve"><value>Предупредить, когда останется, {0}</value></data>
+  <data name="M1.Product.Name" xml:space="preserve"><value>Товар</value></data>
+  <data name="M1.Product.NotTracked" xml:space="preserve"><value>не считается</value></data>
+  <data name="M1.Product.Price" xml:space="preserve"><value>Цена</value></data>
+  <data name="M1.Product.PricePer" xml:space="preserve"><value>Цена продажи за 1 {0}</value></data>
+  <data name="M1.Product.Stock" xml:space="preserve"><value>Остаток</value></data>
+  <data name="M1.Product.Track" xml:space="preserve"><value>Считать остаток (для услуг — снять галочку)</value></data>
+  <data name="M1.Product.Unit" xml:space="preserve"><value>Единица</value></data>
+  <data name="M1.Product.WeightHint" xml:space="preserve"><value>Можно продавать дробно: 0,35 кг = 350 г. Цена — за целый килограмм или литр.</value></data>
+  <data name="M1.Products.Archive" xml:space="preserve"><value>Скрыть из продажи</value></data>
+  <data name="M1.Products.Edit" xml:space="preserve"><value>Товар</value></data>
+  <data name="M1.Products.EmptyText" xml:space="preserve"><value>Добавьте товары по одному кнопкой «Новый товар» или загрузите весь список из Excel. Столбцы: Название, Штрихкод, Артикул, Ед. (шт, кг, л), Цена, Закупка, Остаток. Обязательны только Название и Цена.</value></data>
+  <data name="M1.Products.EmptyTitle" xml:space="preserve"><value>Товаров пока нет</value></data>
+  <data name="M1.Products.Export" xml:space="preserve"><value>Скачать Excel</value></data>
+  <data name="M1.Products.Import" xml:space="preserve"><value>Загрузить из Excel</value></data>
+  <data name="M1.Products.Narrow" xml:space="preserve"><value>уточните поиск, чтобы увидеть остальные</value></data>
+  <data name="M1.Products.New" xml:space="preserve"><value>Новый товар</value></data>
+  <data name="M1.Products.Restore" xml:space="preserve"><value>Вернуть в продажу</value></data>
+  <data name="M1.Products.Saved" xml:space="preserve"><value>Товар «{0}» сохранён.</value></data>
+  <data name="M1.Products.Search" xml:space="preserve"><value>Название, артикул или штрихкод…</value></data>
+  <data name="M1.Products.ShowArchived" xml:space="preserve"><value>Показать скрытые</value></data>
+  <data name="M1.Products.Shown" xml:space="preserve"><value>Показано: {0}</value></data>
+  <data name="M1.Products.Sub" xml:space="preserve"><value>Всего товаров: {0}</value></data>
+  <data name="M1.Receipt.LineReturned" xml:space="preserve"><value>возврат {0}</value></data>
+  <data name="M1.Receipt.No" xml:space="preserve"><value>Чек №{0}</value></data>
+  <data name="M1.Receipt.Print" xml:space="preserve"><value>Печать чека</value></data>
+  <data name="M1.Receipt.Profit" xml:space="preserve"><value>Прибыль по чеку: {0} (видит только владелец)</value></data>
+  <data name="M1.Receipt.Returned" xml:space="preserve"><value>Возвращено</value></data>
+  <data name="M1.Receipt.Seller" xml:space="preserve"><value>Продавец</value></data>
+  <data name="M1.Receipt.Subtotal" xml:space="preserve"><value>Сумма</value></data>
+  <data name="M1.Receipt.Thanks" xml:space="preserve"><value>Спасибо за покупку!</value></data>
+  <data name="M1.Receipt.Total" xml:space="preserve"><value>ИТОГО</value></data>
+  <data name="M1.Return.All" xml:space="preserve"><value>Всё</value></data>
+  <data name="M1.Return.Bought" xml:space="preserve"><value>Куплено</value></data>
+  <data name="M1.Return.Done" xml:space="preserve"><value>Возврат по чеку №{0} оформлен.</value></data>
+  <data name="M1.Return.Go" xml:space="preserve"><value>Оформить возврат</value></data>
+  <data name="M1.Return.Line" xml:space="preserve"><value>{0}: возврат {1} ({2}), {3}</value></data>
+  <data name="M1.Return.Method" xml:space="preserve"><value>Как отдаём деньги</value></data>
+  <data name="M1.Return.Qty" xml:space="preserve"><value>Вернуть</value></data>
+  <data name="M1.Return.Reason" xml:space="preserve"><value>Причина (необязательно)</value></data>
+  <data name="M1.Return.Sub" xml:space="preserve"><value>Товар вернётся на склад, деньги — покупателю из кассы</value></data>
+  <data name="M1.Return.Title" xml:space="preserve"><value>Возврат</value></data>
+  <data name="M1.Return.TitleNo" xml:space="preserve"><value>Возврат по чеку №{0}</value></data>
+  <data name="M1.Sales.Discounts" xml:space="preserve"><value>Скидки</value></data>
+  <data name="M1.Sales.FindNumber" xml:space="preserve"><value>№ чека — Enter</value></data>
+  <data name="M1.Sales.Items" xml:space="preserve"><value>Строк</value></data>
+  <data name="M1.Sales.List" xml:space="preserve"><value>Чеки</value></data>
+  <data name="M1.Sales.None" xml:space="preserve"><value>Чеков нет.</value></data>
+  <data name="M1.Sales.NotFound" xml:space="preserve"><value>Чек №{0} не найден.</value></data>
+  <data name="M1.Sales.Profit" xml:space="preserve"><value>Прибыль</value></data>
+  <data name="M1.Sales.ProfitHint" xml:space="preserve"><value>выручка минус закупка проданного</value></data>
+  <data name="M1.Sales.Receipts" xml:space="preserve"><value>Чеков</value></data>
+  <data name="M1.Sales.ReturnedSum" xml:space="preserve"><value>возврат {0}</value></data>
+  <data name="M1.Sales.Revenue" xml:space="preserve"><value>Выручка</value></data>
+  <data name="M1.Sales.RevenueSplit" xml:space="preserve"><value>продажи {0} − возвраты {1}</value></data>
+  <data name="M1.Sales.SubDay" xml:space="preserve"><value>Чеки и выручка за день</value></data>
+  <data name="M1.Sales.SubShift" xml:space="preserve"><value>Чеки текущей смены</value></data>
+  <data name="M1.Sell.Cart" xml:space="preserve"><value>Чек</value></data>
+  <data name="M1.Sell.CartEmpty" xml:space="preserve"><value>Отсканируйте товар или нажмите на него в списке.</value></data>
+  <data name="M1.Sell.Change" xml:space="preserve"><value>Сдача</value></data>
+  <data name="M1.Sell.ChangeIs" xml:space="preserve"><value>Сдача: {0}</value></data>
+  <data name="M1.Sell.Clear" xml:space="preserve"><value>Очистить</value></data>
+  <data name="M1.Sell.Discount" xml:space="preserve"><value>Скидка</value></data>
+  <data name="M1.Sell.Done" xml:space="preserve"><value>Продано · чек №{0}</value></data>
+  <data name="M1.Sell.Given" xml:space="preserve"><value>Получено</value></data>
+  <data name="M1.Sell.Go" xml:space="preserve"><value>Продать · {0}</value></data>
+  <data name="M1.Sell.Next" xml:space="preserve"><value>Следующий покупатель</value></data>
+  <data name="M1.Sell.NotFoundCode" xml:space="preserve"><value>Товар со штрихкодом {0} не найден. Добавьте его в «Товары».</value></data>
+  <data name="M1.Sell.NothingFound" xml:space="preserve"><value>Ничего не найдено.</value></data>
+  <data name="M1.Sell.Search" xml:space="preserve"><value>Штрихкод, артикул или название — Enter</value></data>
+  <data name="M1.Sell.SearchHint" xml:space="preserve"><value>Сканер штрихкодов работает сразу — курсор ставить не нужно. Вес и объём в чеке: 0,35 или 350г, 1,5 или 1500мл.</value></data>
+  <data name="M1.Sell.SplitCard" xml:space="preserve"><value>Картой: {0}</value></data>
+  <data name="M1.Sell.SplitCash" xml:space="preserve"><value>Наличными</value></data>
+  <data name="M1.Sell.StockLeft" xml:space="preserve"><value>на складе {0}</value></data>
+  <data name="M1.Sell.Sub" xml:space="preserve"><value>Сканируйте штрихкод или найдите товар по названию</value></data>
+  <data name="M1.Sell.Sum" xml:space="preserve"><value>Сумма</value></data>
+  <data name="M1.Settings.Receipt" xml:space="preserve"><value>Чек</value></data>
+  <data name="M1.Settings.ReceiptHint" xml:space="preserve"><value>Адрес, телефон, режим работы. Чек печатается на любом принтере Windows — чековом (58/80 мм) или обычном.</value></data>
+  <data name="M1.Settings.ReceiptNote" xml:space="preserve"><value>Текст на чеке под названием магазина</value></data>
+  <data name="M1.Stock.After" xml:space="preserve"><value>Станет: {0}</value></data>
+  <data name="M1.Stock.Change" xml:space="preserve"><value>Изменение</value></data>
+  <data name="M1.Stock.History" xml:space="preserve"><value>История остатка</value></data>
+  <data name="M1.Stock.Minus" xml:space="preserve"><value>Списать</value></data>
+  <data name="M1.Stock.NoHistory" xml:space="preserve"><value>Движений пока не было.</value></data>
+  <data name="M1.Stock.Now" xml:space="preserve"><value>Сейчас: {0}</value></data>
+  <data name="M1.Stock.Plus" xml:space="preserve"><value>Добавить</value></data>
+  <data name="M1.Stock.Qty" xml:space="preserve"><value>Сколько, {0}</value></data>
+  <data name="M1.Stock.Reason" xml:space="preserve"><value>Причина</value></data>
+  <data name="M1.Stock.ReasonArrived" xml:space="preserve"><value>Привезли товар</value></data>
+  <data name="M1.Stock.ReasonDamaged" xml:space="preserve"><value>Испорчен / разбит</value></data>
+  <data name="M1.Stock.ReasonFound" xml:space="preserve"><value>Нашли лишнее</value></data>
+  <data name="M1.Stock.ReasonRecount" xml:space="preserve"><value>Пересчёт</value></data>
+  <data name="M1.Stock.ReasonShort" xml:space="preserve"><value>Недостача</value></data>
+  <data name="M1.Stock.Title" xml:space="preserve"><value>Поправить остаток</value></data>
+  <data name="M1.Unit.Kilogram" xml:space="preserve"><value>Килограммы</value></data>
+  <data name="M1.Unit.Liter" xml:space="preserve"><value>Литры</value></data>
+  <data name="M1.Unit.Piece" xml:space="preserve"><value>Штуки</value></data>
   <data name="Mag.Cash.Filter.CashMoves" xml:space="preserve"><value>Внесения и изъятия</value></data>
   <data name="Mag.Cash.Filter.Expenses" xml:space="preserve"><value>Расходы</value></data>
   <data name="Mag.Cash.Filter.Refunds" xml:space="preserve"><value>Сторно</value></data>
+  <data name="Mag.Cash.Filter.Returns" xml:space="preserve"><value>Возвраты товара</value></data>
+  <data name="Mag.Cash.Filter.Sales" xml:space="preserve"><value>Продажи</value></data>
   <data name="Mag.Cash.Move" xml:space="preserve"><value>Внести / изъять</value></data>
   <data name="Mag.Cash.MoveCommentHint" xml:space="preserve"><value>Например: размен утром, инкассация</value></data>
   <data name="Mag.Cash.MoveKind" xml:space="preserve"><value>Что делаем</value></data>
