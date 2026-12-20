@@ -140,19 +140,54 @@
                     }
                 </section>
                 break;
+
+            case Section.Update:
+                <section class="card form-card" data-test="update-card">
+                    <h2>@L["M1.Update.Title"]</h2>
+                    <p class="muted">@L["M1.Update.Hint"]</p>
+                    <p>@L["M1.Update.Current", UpdateService.CurrentVersion]</p>
+                    @if (_update is { } u)
+                    {
+                        @if (u.IsNewer)
+                        {
+                            <div class="alert alert-info" data-test="update-new"><b>@L["M1.Update.Available", u.Latest]</b>
+                                @if (!string.IsNullOrWhiteSpace(u.Notes)) { <div class="small" style="white-space:pre-line">@u.Notes</div> }
+                            </div>
+                            <p class="muted small">@L["M1.Update.Warn"]</p>
+                        }
+                        else { <p class="text-ok" data-test="update-none">@L["M1.Update.UpToDate"]</p> }
+                    }
+                    else if (_updateChecked) { <p class="muted" data-test="update-none">@L["M1.Update.NoRelease"]</p> }
+                    @if (_updateStarted) { <div class="alert alert-success" data-test="update-started">@L["M1.Update.Started"]</div> }
+                    <div class="actions">
+                        <button class="btn btn-ghost" disabled="@_busy" data-test="update-check" @onclick="CheckUpdateAsync"><Icon Name="refresh" />@L["M1.Update.Check"]</button>
+                        @if (_update is { IsNewer: true } nu && !_updateStarted)
+                        {
+                            <button class="btn btn-primary" disabled="@_busy" data-test="update-go" @onclick="() => ApplyUpdateAsync(nu)">@(_busy ? L["M1.Update.Downloading"] : L["M1.Update.Go", nu.Latest])</button>
+                        }
+                    </div>
+                    @if (_updateLog is { Length: > 0 } ul)
+                    {
+                        <details class="small"><summary>@L["M1.Update.LastLog"]</summary><pre class="mono" style="white-space:pre-wrap">@ul</pre></details>
+                    }
+                </section>
+                break;
         }
     </div>
 </div>
 
 @code {
-    private enum Section { Store, Cash, Telegram, Backup }
+    private enum Section { Store, Cash, Telegram, Backup, Update }
 
     private Section _section = Section.Store;
     private ClubSettingsDto? _club;
     private TelegramSettings? _tg;
     private IReadOnlyList<ExpenseCategoryDto> _categories = [];
     private QoraHub.Magazin.Infrastructure.Backups.BackupResult? _lastBackup;
-    private string? _receiptNote;
+    private string? _receiptNote, _updateLog;
+    private UpdateInfo? _update;
+    private bool _updateChecked, _updateStarted;
+    [Inject] private UpdateService Updates { get; set; } = default!;
     private string _name = "", _cashNotes = "", _categoryName = "", _tz = "Asia/Tashkent";
     private string? _backupDir, _error, _notice, _token, _chats, _backupChat;
     private TimeOnly _cutoff;
@@ -162,7 +197,7 @@
 
     private static string IconOf(Section s) => s switch
     {
-        Section.Store => "settings", Section.Cash => "wallet", Section.Telegram => "send", _ => "database",
+        Section.Store => "settings", Section.Cash => "wallet", Section.Telegram => "send", Section.Update => "refresh", _ => "database",
     };
 
     protected override async Task OnInitializedAsync()
@@ -196,6 +231,20 @@
         (s ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private Task SaveClubAsync() => RunAsync(async () => { await Club.UpdateAsync(_name, _cutoff, _backupDir); _notice = L["Settings.Saved"]; });
+
+    private Task CheckUpdateAsync() => RunAsync(async () =>
+    {
+        _update = await Updates.CheckAsync();
+        _updateChecked = true;
+        _updateLog = Updates.LastLog();
+    });
+
+    private Task ApplyUpdateAsync(UpdateInfo u) => RunAsync(async () =>
+    {
+        var folder = await Updates.PrepareAsync(u);
+        await Updates.LaunchAsync(folder, u.Latest);
+        _updateStarted = true;
+    });
 
     private Task SaveReceiptNoteAsync() => RunAsync(async () => { await Club.UpdateReceiptNoteAsync(_receiptNote); _notice = L["Settings.Saved"]; });
 

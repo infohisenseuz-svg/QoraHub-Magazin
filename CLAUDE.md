@@ -29,6 +29,9 @@ QoraHub Магазин — касса и учёт для магазинов (п�
 - Не писать PASS / DONE, если сборка или тест не запускались. Непроверенное — `NOT VERIFIED` и почему.
 
 ## Сборка и пакет
+- GitHub Actions (`.github/workflows/build.yml`): в PR — сборка и тесты; после слияния в main — установщик в Releases с тегом
+  `v<Version>`. Чтобы вышла новая версия, в PR поднимать `<Version>` в `Directory.Build.props`. Магазин обновляется кнопкой
+  Настройки → Обновление (скачивает релиз, проверяет SHA-256, запускает install-magazin.ps1 -Quiet задачей Windows).
 - `tools/build/build_all.sh` (облако) и `tools/build/BUILD_ALL.ps1` (Windows): тексты → restore → build.
 - `tools/build/publish.sh` / `publish.ps1`: папка установщика `dist/QoraHubMagazin` (INSTALL.cmd) и zip.
 - Локальный запуск: `ConnectionStrings__Magazin="Host=localhost;Database=qorahub_magazin;Username=postgres;Password=..." dotnet run` в `src/QoraHub.Magazin`, адрес http://localhost:5090.

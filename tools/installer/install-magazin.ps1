@@ -3,10 +3,12 @@
 # No PostgreSQL on this PC and its installer (postgresql-*-windows-x64.exe) is in this folder: it is installed silently
 # with a generated password, nothing is asked. PostgreSQL already installed: its password is asked once.
 # Running it again = update (the database is migrated automatically, with a backup first).
+# -Quiet: started by the program's own «Обновить» button (Settings) — nothing is asked, no browser is opened.
 param(
     [string]$Database = "qorahub_magazin",
     [string]$DbUser = "postgres",
-    [int]$Port = 5090
+    [int]$Port = 5090,
+    [switch]$Quiet
 )
 $ErrorActionPreference = "Stop"
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -45,6 +47,7 @@ if (-not $pgService) {
     $existing = $true
     Write-Host "==> PostgreSQL установлен, пароль придуман и сохранён (вводить его никуда не нужно)" -ForegroundColor Cyan
 }
+if (-not $existing -and $Quiet) { throw "Нет подключения к базе ($envName): запустите INSTALL.cmd вручную один раз." }
 if (-not $existing) {
     $pw = Read-Host "Пароль пользователя $DbUser в PostgreSQL" -AsSecureString
     $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($pw))
@@ -90,7 +93,8 @@ Set-Content (Join-Path $desktop "QoraHub Магазин.url") -Value "[InternetS
 
 if ($ok) {
     Write-Host "OK: QoraHub Магазин работает. Ярлык «QoraHub Магазин» — на рабочем столе." -ForegroundColor Green
-    Start-Process "http://localhost:$Port/"
+    if (-not $Quiet) { Start-Process "http://localhost:$Port/" }
 } else {
     Write-Host "Программа не ответила. Журнал: $dataDir\logs" -ForegroundColor Red
+    if ($Quiet) { exit 1 }
 }
