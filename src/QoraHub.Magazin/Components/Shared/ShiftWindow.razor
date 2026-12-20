@@ -1,0 +1,206 @@
+@* R-CASH-17-9 (1.7, owner 2026-11-21 «надо еще добавить окно для закрытия и открытия смены»): one window to open or close
+   the shift, from the shift pill at the top on any page and from «Касса». Opening: the previous shift's note, what it left
+   in the till, the count (by banknotes too) and the PIN. Closing: what must be in the till, the places still playing,
+   the count — the field starts empty (R-CASH-17-4), so the till is really counted. *@
+@inject ShiftService Shifts
+@inject ActorService Actors
+@inject ClubSettingsService Club
+@inject ShiftGate Gate
+@inject ILogger<ShiftWindow> Log
+
+<Modal Visible="Visible" VisibleChanged="v => HideAsync()" Title="@(_closingMode ? L["Shift.Close"] : L["Shift.Open"])"
+       Subtitle="@(_closingMode ? L["Cash.CloseSub"] : L["Cash17.OpenSub"])" IconName="clock" Width="560">
+    <ChildContent>
+        <div data-test="shift-window" data-mode="@(_closingMode ? "close" : "open")">
+            @if (!_ready)
+            {
+                <p class="muted">…</p>
+            }
+            else if (_closed is { } c)
+            {
+                <div class="alert alert-success" data-test="shift-closed">@L["Cash.ClosedTitle"]</div>
+                <div class="cash-sum">
+                    <span>@L["Shift.Expected"]</span><b>@Fmt.Money(c.ExpectedCash ?? 0)</b>
+                    <span>@L["Shift.CountedCash"]</span><b>@Fmt.Money(c.CountedCash ?? 0)</b>
+                    <span class="strong">@L["Shift.Difference"]</span><b class="big @((c.CashDifference ?? 0) == 0 ? "text-ok" : "text-warn")">@Fmt.SignedMoney(c.CashDifference ?? 0)</b>
+                </div>
+            }
+            else if (!_closingMode)
+            {
+                @if (_handover is { HandoverNote: { } note } prev)
+                {
+                    <div class="alert alert-info handover" data-test="handover-window"><b>@L["Handover.From", prev.ClosedByName ?? prev.OpenedByName, Fmt.DateTime(prev.ClosedAt ?? prev.OpenedAt, _tz)]</b> @note</div>
+                }
+                <div class="cash-sum">
+                    <span>@L["Cash17.Admin"]</span><b>@_name</b>
+                    <span>@L["Cash17.LastLeft"]</span><b data-test="last-left">@Fmt.Money(_suggest)</b>
+                </div>
+                <CashNotes Notes="_notes" Counts="_counts" SumChanged="s => _cash = Fmt.Money(s)" />
+                <label class="field"><span>@L["Cash17.OpeningField"]</span>
+                    <input class="input input-money" inputmode="numeric" data-test="opening-cash" placeholder="@L["Cash17.CountPlaceholder"]" @bind="_cash" @bind:event="oninput" /></label>
+                @if (CashEntered(out var open) && open != _suggest)
+                {
+                    <div class="text-warn small strong" data-test="opening-diff">@L["Cash17.OpenDiff", Fmt.SignedMoney(open - _suggest)]</div>
+                }
+                <label class="field"><span>@L["Shift.YourPin"]</span>
+                    <input class="input input-pass" type="password" autocomplete="off" maxlength="100" data-test="window-pin"
+                           @bind="_pin" @bind:event="oninput" @onkeydown="OnPinKey" /></label>
+            }
+            else if (_shift is { } s && _totals is { } t)
+            {
+                var expected = s.OpeningCash + t.NetCash;
+                <div class="cash-sum" data-test="close-sum">
+                    <span>@L["Cash.ShiftRevenue"]</span><b>@Fmt.Money(t.Revenue)</b>
+                    <span>@L["Money.Card"]</span><b>@Fmt.Money(t.NetCard)</b>
+                    <span>@L["Money.Expenses"]</span><b>@Fmt.Money(t.ExpensesCash + t.ExpensesCard)</b>
+                    <span class="strong">@L["Cash17.MustBe"]</span><b class="big" data-test="expected-cash">@Fmt.Money(expected)</b>
+                </div>
+                <CashNotes Notes="_notes" Counts="_counts" Open="true" SumChanged="v => _counted = Fmt.Money(v)" />
+                <label class="field"><span>@L["Shift.CountedCash"]</span>
+                    <input class="input input-money" inputmode="numeric" data-test="counted-cash" placeholder="@L["Cash17.CountPlaceholder"]" @bind="_counted" @bind:event="oninput" /></label>
+                @if (CountedEntered(out var counted))
+                {
+                    var diff = counted - expected;
+                    <div class="@(diff == 0 ? "text-ok" : "text-warn") strong" data-test="close-diff">@L["Shift.Difference"]: @Fmt.SignedMoney(diff)</div>
+                }
+                else
+                {
+                    <div class="muted small">@L["Cash17.DiffLater"]</div>
+                }
+                <label class="field"><span>@L["Common.Comment"]</span><input class="input" @bind="_comment" /></label>
+                <label class="field"><span>@L["Handover.Field"] <span class="muted">(@L["Common.Optional"])</span></span>
+                    <textarea class="input" rows="2" maxlength="@ShiftService.MaxHandoverNote" data-test="handover-input" placeholder="@L["Handover.Placeholder"]" @bind="_handoverText"></textarea></label>
+            }
+            <ErrorBanner Message="@_error" />
+        </div>
+    </ChildContent>
+    <Footer>
+        @if (_closed is not null)
+        {
+            <button class="btn btn-primary" data-test="shift-window-done" @onclick="HideAsync">@L["Common.Close"]</button>
+        }
+        else if (!_closingMode)
+        {
+            <button class="btn btn-ghost" @onclick="HideAsync">@L["Common.Cancel"]</button>
+            <button class="btn btn-primary" data-test="shift-window-go" disabled="@(_busy || !_ready || !CashEntered(out _))" @onclick="OpenAsync">
+                @(CashEntered(out _) ? L["Shift.Open"] : L["Cash17.CountFirstOpen"])</button>
+        }
+        else
+        {
+            <button class="btn btn-ghost" @onclick="HideAsync">@L["Common.Cancel"]</button>
+            <button class="btn btn-primary" data-test="shift-window-go" disabled="@(_busy || !_ready || !CountedEntered(out _))" @onclick="CloseShiftAsync">
+                @(CountedEntered(out _) ? L["Shift.Close"] : L["Cash17.CountFirst"])</button>
+        }
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    private bool _wasVisible, _ready, _busy, _closingMode;
+    private ShiftDto? _shift, _handover, _closed;
+    private ShiftTotals? _totals;
+    private long _suggest;
+    private long[] _notes = [];
+    private readonly Dictionary<long, int> _counts = [];
+    private string _cash = "", _counted = "", _pin = "", _name = "", _tz = "Asia/Tashkent";
+    private string? _comment, _handoverText, _error;
+    private Guid _operationId = Guid.NewGuid();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var opening = Visible && !_wasVisible;
+        _wasVisible = Visible;
+        if (!opening) return;
+        // a fresh window each time it opens
+        _ready = false;
+        _closed = _shift = _handover = null;
+        _totals = null;
+        _counts.Clear();
+        _cash = _counted = _pin = "";
+        _comment = _handoverText = _error = null;
+        _operationId = Guid.NewGuid();
+        try
+        {
+            var actor = await Actors.RequireAsync();
+            _name = actor.DisplayName;
+            var club = await Club.GetAsync();
+            _tz = club.TimeZone;
+            _notes = club.Settings.CashNotes;
+            var open = await Shifts.GetOpenWithTotalsAsync();
+            _closingMode = open is not null;
+            if (open is { } o)
+            {
+                (_shift, _totals) = o;
+            }
+            else
+            {
+                _suggest = await Shifts.SuggestOpeningCashAsync();
+                _handover = await Shifts.LastHandoverAsync();
+            }
+            _ready = true;
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+    }
+
+    private bool CashEntered(out long amount) => Fmt.TryParseMoney(_cash, out amount) && !string.IsNullOrWhiteSpace(_cash);
+
+    private bool CountedEntered(out long amount) => Fmt.TryParseMoney(_counted, out amount) && !string.IsNullOrWhiteSpace(_counted);
+
+    private async Task OnPinKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !_busy && CashEntered(out _)) await OpenAsync();
+    }
+
+    private async Task OpenAsync()
+    {
+        if (!CashEntered(out var amount)) return;
+        if (string.IsNullOrWhiteSpace(_pin)) { _error = L["Shift.PinRequired"]; return; }
+        _busy = true;
+        _error = null;
+        try
+        {
+            var pin = _pin;
+            _pin = "";
+            await Shifts.OpenAsync(_operationId, amount, pin);
+            Gate.NotifyOpened(); // R-SIMPLE-5: the top bar and the pages of this tab update at once
+            await HideAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = UiErrors.Message(L, ex, Log);
+            _operationId = Guid.NewGuid();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task CloseShiftAsync()
+    {
+        if (!CountedEntered(out var counted)) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            _closed = await Shifts.CloseAsync(_operationId, counted, CommentWithNotes(), _handoverText);
+            Gate.NotifyClosed(); // R-SIMPLE-5: the top bar shows «Смена не открыта» at once
+        }
+        catch (Exception ex)
+        {
+            _error = UiErrors.Message(L, ex, Log);
+            _operationId = Guid.NewGuid();
+        }
+        finally { _busy = false; }
+    }
+
+    /// <summary>The banknotes go into the shift's comment: «200 000×3, 50 000×1».</summary>
+    private string? CommentWithNotes()
+    {
+        if (CashNotes.Describe(_counts) is not { } used) return _comment;
+        var notes = L["Notes.InComment", used].Value;
+        var text = string.IsNullOrWhiteSpace(_comment) ? notes : _comment.Trim() + " · " + notes;
+        return text.Length > 500 ? text[..500] : text;
+    }
+
+    private Task HideAsync() => VisibleChanged.InvokeAsync(false);
+}

@@ -1,0 +1,21 @@
+# 0.71 — R-SHOP-BARCODE: goods sold and received by scanning the barcode (USB scanner = keyboard)
+P = {
+    "Shop.SearchOrScan": ("Найти товар или отсканировать…", "Mahsulotni topish yoki skanerlash…"),
+    "Shop.Barcodes": ("Штрих-коды", "Shtrix-kodlar"),
+    "Shop.BarcodesHint": ("отсканируйте товар, пока открыта карточка", "kartochka ochiq paytda mahsulotni skanerlang"),
+    "Shop.BarcodePlaceholder": ("Код вручную и Enter", "Kodni qo‘lda kiriting va Enter"),
+    "Shop.ScanAdded": ("Отсканировано: {0} — в корзине {1} шт.", "Skanerlandi: {0} — savatda {1} dona."),
+    "Shop.ScanPicked": ("Отсканировано: {0}. Укажите количество и цену закупки.", "Skanerlandi: {0}. Miqdor va xarid narxini kiriting."),
+    "Shop.ScanReceiveHint": ("Отсканируйте товар — он выберется сам.", "Mahsulotni skanerlang — u o‘zi tanlanadi."),
+    "Shop.ScanUnknown": ("Товар не найден", "Mahsulot topilmadi"),
+    "Shop.ScanUnknownText": ("Такого штрих-кода нет ни у одного товара. Выберите, чей это код, — в следующий раз товар найдётся сам.",
+                             "Bu shtrix-kod hech bir mahsulotda yo‘q. Kod qaysi mahsulotniki ekanini tanlang — keyingi safar o‘zi topiladi."),
+    "Shop.ScanUnknownNoRight": ("Такого штрих-кода нет ни у одного товара. Попросите владельца добавить код в карточку товара или выберите товар вручную.",
+                                "Bu shtrix-kod hech bir mahsulotda yo‘q. Egasidan kodni mahsulot kartochkasiga qo‘shishni so‘rang yoki mahsulotni qo‘lda tanlang."),
+    "Shop.BindCode": ("Привязать код", "Kodni bog‘lash"),
+    "Shop.ScanBound": ("Код {0} привязан к «{1}».", "{0} kodi «{1}» ga bog‘landi."),
+    "Places.ScanUnknown": ("Товар со штрих-кодом {0} не найден. Добавьте код в «Магазин → Товары».",
+                           "{0} shtrix-kodli mahsulot topilmadi. Kodni «Do‘kon → Mahsulotlar» bo‘limiga qo‘shing."),
+    "Error.barcode_taken": ("Штрих-код {0} уже есть у товара «{1}».", "{0} shtrix-kodi allaqachon «{1}» mahsulotida bor."),
+    "Error.barcode_invalid": ("Это не штрих-код: нужно от 3 до 48 латинских букв или цифр.", "Bu shtrix-kod emas: 3 dan 48 gacha lotin harfi yoki raqam kerak."),
+}

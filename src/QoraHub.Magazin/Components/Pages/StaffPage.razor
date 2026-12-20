@@ -1,0 +1,491 @@
+@page "/staff"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using QoraHub.Magazin.Modules.Staff
+@inject EmployeeService Employees
+@inject RoleService Roles
+@inject ActorService Actors
+@inject ILogger<StaffPage> Log
+@implements IDisposable
+
+<PageTitle>@L["Nav.Staff"]</PageTitle>
+
+<header class="page-header">
+    <div>
+        <h1>@L["Nav.Staff"]</h1>
+        @if (_ov is not null)
+        {
+            <div class="page-sub">@L["Staff46.Count", _list.Count] · @(OnShiftName is { } who ? L["Staff46.OnShiftNow", who] : L["Staff46.NoShiftNow"])</div>
+        }
+    </div>
+    @if (_canManage)
+    {
+        <button class="btn btn-primary" @onclick="OpenCreate"><Icon Name="plus" />@L["Staff.Add"]</button>
+    }
+</header>
+
+<ErrorBanner Message="@_error" />
+@if (_notice is not null)
+{
+    <div class="alert alert-success">@_notice</div>
+}
+
+@if (_creating)
+{
+    <section class="card form-card">
+        <h2>@L["Staff.NewEmployee"]</h2>
+        <div class="form-grid">
+            <label class="field">
+                <span>@L["Staff.Name"]</span>
+                <input class="input" @bind="_newName" data-test="staff-new-name" />
+            </label>
+            <label class="field">
+                <span>@L["Staff.Phone"]</span>
+                <input class="input" inputmode="tel" placeholder="90 123 45 67" @bind="_newPhone" data-test="staff-new-phone" />
+            </label>
+            <label class="field">
+                <span>@L["Staff.Role"]</span>
+                <select class="input" @bind="_newRoleId">
+                    @foreach (var r in AssignableRoles)
+                    {
+                        <option value="@r.Id">@r.Name</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span>@L["Staff.TempPin"]</span>
+                <div class="input-row">
+                    <input class="input" maxlength="100" @bind="_newPin" data-test="staff-new-pin" />
+                    <button class="btn btn-ghost" @onclick="GeneratePin">@L["Staff.Generate"]</button>
+                </div>
+            </label>
+        </div>
+        <div class="actions">
+            <button class="btn btn-primary" disabled="@_busy" @onclick="CreateAsync">@L["Common.Save"]</button>
+            <button class="btn btn-ghost" @onclick="() => _creating = false">@L["Common.Cancel"]</button>
+        </div>
+    </section>
+}
+
+@* 0.46 R-ADMIN-LIVE: one card per employee — status, on shift now (ticking) or the last shift, this month's shifts. *@
+<div class="staff-cards" data-test="staff-cards">
+    @foreach (var e in _list)
+    {
+        var st = Stat(e.Id);
+        <article class="staff-card @(st?.OnShiftSince is not null ? "onshift" : null) @(e.IsBlocked ? "is-muted" : null)" data-test="staff-card">
+            <div class="sc-top">
+                <span class="avatar avatar-sq av-@Av(e.DisplayName)">@Initial(e.DisplayName)</span>
+                <div class="sc-name"><b>@e.DisplayName</b><small>@e.RoleName@if (e.CloudPassword) {<span data-test="staff-cloud-pw"> · @L["Staff.CloudPassword"]</span>}</small></div>
+                @if (e.IsBlocked) { <span class="badge badge-danger">@L["Staff.Blocked"]</span> }
+                else if (e.IsLocked) { <span class="badge badge-warn" data-test="staff-locked">@L["StaffLock.Badge"]</span> }
+                else if (e.MustChangePin) { <span class="badge badge-info">@L["Staff.AwaitingPinChange"]</span> }
+                else { <span class="badge badge-ok">@L["Staff.Active"]</span> }
+            </div>
+            @* 1.15.2 R-STAFF-LOCK-VIEW: the lock is seen at once (the page refreshes itself), with its time and a button *@
+            @if (e.LockedUntil is { } lockedUntil && !e.IsBlocked)
+            {
+                <div class="sc-lock" data-test="staff-lock-note">
+                    <Icon Name="lock" /><span>@L["StaffLock.Until", Fmt.Time(lockedUntil, Tz)]</span>
+                    @if (_canManage && CanTouch(e)) { <button class="btn btn-ghost btn-sm" disabled="@_busy" data-test="staff-unlock" @onclick="() => UnlockAsync(e)">@L["Staff.Unlock"]</button> }
+                </div>
+            }
+            else if (e.FailedPins > 0 && !e.IsBlocked)
+            {
+                <div class="sc-lock warn" data-test="staff-failed-note"><Icon Name="alert" /><span>@L["StaffLock.Failed", e.FailedPins, Employee.MaxFailedPins]</span></div>
+            }
+            @if (st?.OnShiftSince is { } since)
+            {
+                var tooLong = StaffOverview.IsTooLong(since, Now);
+                <div class="sc-live @(tooLong ? "sc-long" : null)" data-test="staff-on-shift"><span class="sc-dot"></span>@L["Staff46.OnShiftSince", tooLong ? Fmt.DateTime(since, Tz) : Fmt.Time(since, Tz)]<b data-since="@Fmt.UnixMs(since)">@Fmt.Clock(Now - since)</b>
+                    @if (tooLong) { <span class="sc-long-note" data-test="staff-shift-too-long">@L["Rest13.ShiftTooLong", (int)(Now - since).TotalHours]</span> }
+                </div>
+            }
+            else
+            {
+                <div class="sc-live sc-idle">@(st?.LastShiftAt is { } lastAt ? L["Staff46.LastShift", Day(lastAt), Ago(lastAt)] : L["Staff46.NoShiftsYet"])</div>
+            }
+            <div class="sc-mini">
+                <div><b>@(st?.MonthShifts ?? 0)</b><span>@L["Staff46.MonthShifts"]</span></div>
+                <div><b>@((st?.MonthHours ?? 0).ToString("0.#"))</b><span>@L["Staff46.Hours"]</span></div>
+                @if (st?.MonthDiscrepancies is { } diff)
+                {
+                    <div><b class="@(diff > 0 ? "text-danger" : "text-ok")">@diff</b><span>@L["Staff46.Discrepancies"]</span></div>
+                }
+            </div>
+            @if (_canManage && CanTouch(e))
+            {
+                <div class="sc-act">
+                    <button class="btn btn-ghost btn-sm" data-test="staff-edit" @onclick="() => OpenEdit(e)"><Icon Name="edit" />@L["Common.Edit"]</button>
+                    <button class="btn btn-ghost btn-sm" data-test="staff-card-reset-pin" @onclick="() => OpenResetPin(e)"><Icon Name="key" />@L["Staff.ResetPin"]</button>
+                </div>
+            }
+        </article>
+    }
+</div>
+
+@* 0.46: the shifts of 14 days as a line (when each went), counted cash and whether it matched; the cash of 30 days and
+   what to check. Only with the money permission — as the shifts table before. *@
+@if (_ov?.Timeline is { } timeline && _ov.Cash is { } cash)
+{
+    <div class="staff-cols">
+        <section class="card staff-shifts">
+            <div class="sc-head"><h2>@L["Staff46.Timeline"]</h2><span>@L["Staff46.TimelineSub"]</span></div>
+            @if (timeline.Count == 0) { <p class="muted">@L["Staff46.TimelineEmpty"]</p> }
+            @foreach (var sh in timeline)
+            {
+                var (left, width) = Bar(sh);
+                <div class="sh-row" data-test="staff-shift">
+                    <div class="sh-who"><span class="avatar avatar-sq av-@Av(sh.OpenedByName)">@Initial(sh.OpenedByName)</span><span>@sh.OpenedByName</span></div>
+                    <div class="sh-line">
+                        <div class="sh-track"><b class="@(sh.ClosedAt is null ? "run" : null)" style="left:@left%;width:@width%"></b></div>
+                        <div class="sh-times">
+                            <span>@Fmt.DateTime(sh.OpenedAt, Tz)</span>
+                            @if (sh.ClosedAt is { } closed)
+                            {
+                                <span>→ @Fmt.DateTime(closed, Tz) · @Length(closed - sh.OpenedAt)@(sh.ClosedByName is { } by && by != sh.OpenedByName ? " · " + L["Staff46.ClosedBy", by] : "")</span>
+                            }
+                            else
+                            {
+                                <span>@L["Staff.ShiftRunning"] · <span data-since="@Fmt.UnixMs(sh.OpenedAt)">@Fmt.Clock(Now - sh.OpenedAt)</span></span>
+                            }
+                        </div>
+                    </div>
+                    <div class="sh-sum">@(sh.CountedCash is { } cc ? Fmt.Money(cc) : "—")<small>@L["Staff46.Counted"]</small></div>
+                    @if (sh.ClosedAt is null) { <span class="sh-diff run">● @L["Staff.ShiftRunning"]</span> }
+                    else if (sh.CashDifference is { } d && d != 0) { <span class="sh-diff @(d < 0 ? "bad" : "warn")"><Icon Name="alert" />@Fmt.SignedMoney(d)</span> }
+                    else { <span class="sh-diff ok"><Icon Name="check" />@L["Staff46.Matched"]</span> }
+                </div>
+            }
+        </section>
+        <div class="staff-side">
+            <section class="card">
+                <div class="sc-head"><h2>@L["Staff46.Cash30"]</h2></div>
+                <div class="sc-kv">
+                    <div>@L["Staff46.CashShifts"]<b>@cash.Shifts</b></div>
+                    <div>@L["Staff46.CashCounted"]<b>@Fmt.Money(cash.Counted)</b></div>
+                    <div>@L["Staff46.CashMatched"]<b class="text-ok">@L["Staff46.MatchedOf", cash.Matched, cash.Shifts]</b></div>
+                    <div>@L["Staff46.CashShortage"]<b class="@(cash.Shortage > 0 ? "text-danger" : null)">@(cash.Shortage > 0 ? "−" + Fmt.Money(cash.Shortage) : "0")</b></div>
+                    @if (cash.Surplus > 0) { <div>@L["Staff46.CashSurplus"]<b class="text-warn">+@Fmt.Money(cash.Surplus)</b></div> }
+                </div>
+            </section>
+            <section class="card">
+                <div class="sc-head"><h2>@L["Staff46.Check"]</h2></div>
+                @if (_ov.Problems is not { Count: > 0 } problems)
+                {
+                    <p class="muted small">@L["Staff46.CheckEmpty"]</p>
+                }
+                else
+                {
+                    @* 1.13 R-REST-13-13: shortages first — the newest surpluses hid an older shortage of the 30 days *@
+                    @foreach (var pr in problems.Take(StaffOverview.ProblemsShown))
+                    {
+                        <div class="sc-alert @(pr.CashDifference > 0 ? "warn" : null)">
+                            <Icon Name="alert" />
+                            <div>@ProblemText(pr)<small>@pr.OpenedByName · @Length(pr.ClosedAt!.Value - pr.OpenedAt)@(pr.ClosedByName is { } by && by != pr.OpenedByName ? " · " + L["Staff46.ClosedBy", by] : "")</small></div>
+                        </div>
+                    }
+                    @if (problems.Count > StaffOverview.ProblemsShown) { <p class="muted small" data-test="staff-problems-more">@L["Rest13.MoreProblems", problems.Count - StaffOverview.ProblemsShown]</p> }
+                }
+            </section>
+        </div>
+    </div>
+}
+
+@* 0.42 (owner 2026-10-20): everything about one employee in one window; same permissions as before. *@
+<Modal Visible="_editFor is not null" VisibleChanged="v => { if (!v) _editFor = null; }" Title="@(_editFor?.DisplayName)" Subtitle="@L["Staff.EditSub"]" IconName="staff" Width="520">
+    <ChildContent>
+        @if (_editFor is { } ed)
+        {
+            <ErrorBanner Message="@_modalError" />
+            <label class="field">
+                <span>@L["Staff.Role"]</span>
+                <select class="input" data-test="staff-role" value="@ed.RoleId" disabled="@_busy" @onchange="args => ChangeRoleAsync(ed, args.Value)">
+                    @foreach (var r in AssignableRoles)
+                    {
+                        <option value="@r.Id">@r.Name</option>
+                    }
+                </select>
+            </label>
+
+            @* R-STAFF-1 (0.52): the login window takes the name or this phone *@
+            <label class="field">
+                <span>@L["Staff.Phone"]</span>
+                <div class="input-row">
+                    <input class="input" data-test="staff-phone" inputmode="tel" placeholder="90 123 45 67" @bind="_phone" disabled="@_busy" />
+                    <button class="btn btn-ghost" data-test="staff-phone-save" disabled="@_busy" @onclick="() => SavePhoneAsync(ed)">@L["Common.Save"]</button>
+                </div>
+                <span class="muted small">@L["Staff.PhoneHint"]</span>
+            </label>
+
+            <div class="staff-edit-block">
+                <div class="strong">@L["Staff.PinTitle"]</div>
+                @if (_resetFor is null)
+                {
+                    <div class="row" style="gap:8px;flex-wrap:wrap">
+                        <button class="btn btn-ghost btn-sm" data-test="staff-reset-pin" @onclick="() => { _resetFor = ed; _resetPin = RandomPin(); }"><Icon Name="key" />@L["Staff.ResetPin"]</button>
+                        @if (ed.IsLocked)
+                        {
+                            <button class="btn btn-ghost btn-sm" disabled="@_busy" @onclick="() => ModalRunAsync(() => Employees.UnlockAsync(ed.Id))"><Icon Name="lock" />@L["Staff.Unlock"]</button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <label class="field">
+                        <span>@L["Staff.TempPin"]</span>
+                        <div class="input-row">
+                            <input class="input" maxlength="100" @bind="_resetPin" />
+                            <button class="btn btn-ghost" @onclick="() => _resetPin = RandomPin()">@L["Staff.Generate"]</button>
+                        </div>
+                    </label>
+                    <div class="row" style="gap:8px">
+                        <button class="btn btn-primary btn-sm" disabled="@_busy" @onclick="ResetPinAsync">@L["Staff.ResetPin"]</button>
+                        <button class="btn btn-ghost btn-sm" @onclick="() => _resetFor = null">@L["Common.Cancel"]</button>
+                    </div>
+                }
+            </div>
+
+            @if (ed.Id != _me)
+            {
+                <div class="staff-edit-block">
+                    <div class="strong">@L["Staff.Access"]</div>
+                    <div class="muted small">@(ed.IsBlocked ? L["Staff.BlockedHint"] : L["Staff.BlockHint"])</div>
+                    <div><button class="btn btn-ghost btn-sm" data-test="staff-block" disabled="@_busy" @onclick="() => ModalRunAsync(() => Employees.SetBlockedAsync(ed.Id, !ed.IsBlocked))">
+                        <Icon Name="@(ed.IsBlocked ? "check" : "lock")" />@(ed.IsBlocked ? L["Staff.Unblock"] : L["Staff.Block"])
+                    </button></div>
+                </div>
+
+                <div class="staff-edit-block danger-zone">
+                    @if (_confirmArchive == ed.Id)
+                    {
+                        <div class="text-danger small">@L["Staff.ArchiveWarn", ed.DisplayName]</div>
+                        <div class="row" style="gap:8px">
+                            <button class="btn btn-danger btn-sm" data-test="staff-archive-confirm" disabled="@_busy" @onclick="ArchiveAsync">@L["Staff.ConfirmArchive"]</button>
+                            <button class="btn btn-ghost btn-sm" @onclick="() => _confirmArchive = null">@L["Common.Cancel"]</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div><button class="btn btn-danger-ghost btn-sm" data-test="staff-archive" @onclick="() => _confirmArchive = ed.Id"><Icon Name="x" />@L["Staff.Archive"]</button></div>
+                    }
+                </div>
+            }
+        }
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-ghost" @onclick="() => _editFor = null">@L["Common.Close"]</button>
+    </Footer>
+</Modal>
+
+@code {
+    private IReadOnlyList<EmployeeDto> _list = [];
+    private IReadOnlyList<RoleDto> _roles = [];
+    private StaffOverview? _ov;
+    private bool _canManage, _isOwner, _creating, _busy;
+    private Guid _me;
+    private string? _error, _notice;
+    private string _newName = "", _newPin = "";
+    private Guid _newRoleId;
+    private EmployeeDto? _resetFor;
+    private string _resetPin = "";
+    private Guid? _confirmArchive;
+    private EmployeeDto? _editFor;
+    private string? _modalError;
+    private Guid _createOperationId;
+
+    private IEnumerable<RoleDto> AssignableRoles => _roles.Where(r => _isOwner || !r.IsOwner);
+    private bool CanTouch(EmployeeDto e) => _isOwner || !e.IsOwner;
+
+    private System.Threading.Timer? _refresh;
+    private bool _disposed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        // 1.15.2 R-STAFF-LOCK-VIEW: the list follows the logins by itself — a lock showed only after «обновить страницу»
+        _refresh = new System.Threading.Timer(_ => _ = InvokeAsync(RefreshAsync), null, RefreshEvery, RefreshEvery);
+    }
+
+    private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(10);
+
+    private async Task RefreshAsync()
+    {
+        if (_disposed || _busy) return;
+        try
+        {
+            _list = await Employees.ListAsync();
+            StateHasChanged();
+        }
+        catch (Exception ex) { Log.LogDebug(ex, "Staff list refresh failed"); }
+    }
+
+    private async Task UnlockAsync(EmployeeDto e)
+    {
+        _busy = true;
+        try { await Employees.UnlockAsync(e.Id); _list = await Employees.ListAsync(); }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() { _disposed = true; _refresh?.Dispose(); }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var actor = await Actors.RequireAsync(Permissions.StaffView);
+            _me = actor.EmployeeId;
+            _isOwner = actor.IsOwner;
+            _canManage = actor.Has(Permissions.StaffManage);
+            _list = await Employees.ListAsync();
+            _roles = await Roles.ListAsync();
+            _ov = await Employees.OverviewAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = UiErrors.Message(L, ex, Log);
+        }
+    }
+
+    private void OpenCreate()
+    {
+        _creating = true;
+        _newName = "";
+        _newPhone = "";
+        _newPin = RandomPin();
+        _newRoleId = AssignableRoles.FirstOrDefault(r => !r.IsOwner)?.Id ?? Guid.Empty;
+        _createOperationId = Guid.NewGuid(); // one id per form: double click / retry creates one employee
+        _notice = _error = null;
+    }
+
+    private async Task CreateAsync()
+    {
+        _busy = true;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(_newPhone)) { _error = L["Staff.PhoneRequired"]; return; }
+            await Employees.CreateAsync(_createOperationId, _newName, _newRoleId, _newPin, _newPhone);
+            _notice = L["Staff.CreatedNotice", _newName, _newPin];
+            _creating = false;
+            _error = null;
+            await LoadAsync();
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        finally { _busy = false; }
+    }
+
+    private string Tz => _ov?.TimeZone ?? "UTC";
+    private DateTimeOffset Now => _ov?.Now ?? DateTimeOffset.UtcNow;
+    private StaffShiftStat? Stat(Guid id) => _ov?.Stats.FirstOrDefault(s => s.EmployeeId == id);
+    private string? OnShiftName => _ov?.Stats.Where(s => s.OnShiftSince is not null)
+        .Select(s => _list.FirstOrDefault(e => e.Id == s.EmployeeId)?.DisplayName).FirstOrDefault(n => n is not null);
+    private static int Av(string name) => name.Sum(ch => ch) % 6;
+    private static string Initial(string name) => name.Length > 0 ? name[..1].ToUpperInvariant() : "?";
+    private DateOnly LocalDay(DateTimeOffset t) =>
+        DateOnly.FromDateTime(QoraHub.Magazin.Modules.Clubs.ClubClock.ToLocal(t, QoraHub.Magazin.Modules.Clubs.ClubClock.Zone(Tz)));
+    private string Day(DateTimeOffset t) => LocalDay(t).ToString("dd.MM");
+
+    private string Ago(DateTimeOffset t) => (LocalDay(Now).DayNumber - LocalDay(t).DayNumber) switch
+    {
+        <= 0 => L["Staff46.Today"],
+        1 => L["Staff46.Yesterday"],
+        var n => L["Staff46.DaysAgo", n],
+    };
+
+    private string Length(TimeSpan t) => t.TotalMinutes < 60
+        ? L["Staff46.MinutesValue", Math.Max(0, (int)t.TotalMinutes)]
+        : L["Staff46.HoursValue", (int)t.TotalHours];
+
+    private string ProblemText(StaffShiftLine pr) => pr.CashDifference < 0
+        ? L["Staff46.CheckShort", Day(pr.OpenedAt), Fmt.Money(-pr.CashDifference!.Value)]
+        : L["Staff46.CheckOver", Day(pr.OpenedAt), Fmt.Money(pr.CashDifference ?? 0)];
+
+    /// <summary>Where the shift sits on the 14-day line, in % (invariant culture: it goes into CSS).</summary>
+    private (string Left, string Width) Bar(StaffShiftLine sh)
+    {
+        var span = TimeSpan.FromDays(StaffOverview.TimelineDays).TotalMinutes;
+        var from = Now.AddDays(-StaffOverview.TimelineDays);
+        double Pos(DateTimeOffset t) => Math.Clamp((t - from).TotalMinutes / span * 100, 0, 100);
+        var left = Pos(sh.OpenedAt);
+        var width = Math.Max(Pos(sh.ClosedAt ?? Now) - left, 0.8);
+        left = Math.Min(left, 100 - width);
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        return (left.ToString("0.##", inv), width.ToString("0.##", inv));
+    }
+
+    private void OpenResetPin(EmployeeDto e)
+    {
+        OpenEdit(e);
+        (_resetFor, _resetPin) = (e, RandomPin());
+    }
+
+    private void OpenEdit(EmployeeDto e)
+    {
+        (_editFor, _resetFor, _confirmArchive, _modalError) = (e, null, null, null);
+        _phone = Phone(e.Phone);
+        _notice = _error = null;
+    }
+
+    private string? _phone;
+    private string _newPhone = "";
+    private static string? Phone(string? p) => p is { Length: 13 } ? $"{p[4..6]} {p[6..9]} {p[9..11]} {p[11..]}" : p;
+    private async Task SavePhoneAsync(EmployeeDto e)
+    {
+        if (await ModalRunAsync(() => Employees.SetPhoneAsync(e.Id, _phone))) { _phone = Phone(_editFor?.Phone); _modalError = null; _notice = L["Staff.PhoneSaved"]; }
+    }
+
+    private async Task ResetPinAsync()
+    {
+        if (_resetFor is null) return;
+        var target = _resetFor;
+        var pin = _resetPin;
+        if (await ModalRunAsync(() => Employees.ResetPinAsync(target.Id, pin)))
+        {
+            _notice = L["Staff.PinResetNotice", target.DisplayName, pin];
+            (_resetFor, _editFor) = (null, null);
+        }
+    }
+
+    private async Task ArchiveAsync()
+    {
+        if (_editFor is not { } target) return;
+        if (await ModalRunAsync(() => Employees.ArchiveAsync(target.Id))) _editFor = null;
+    }
+
+    private Task ChangeRoleAsync(EmployeeDto e, object? value) =>
+        Guid.TryParse(value?.ToString(), out var roleId) && roleId != e.RoleId
+            ? ModalRunAsync(() => Employees.ChangeRoleAsync(e.Id, roleId)) : Task.CompletedTask;
+
+    /// <summary>Runs an action from the edit window: errors stay in the window, the open employee is refreshed.</summary>
+    private async Task<bool> ModalRunAsync(Func<Task> action)
+    {
+        _busy = true;
+        _modalError = null;
+        var ok = false;
+        try { await action(); ok = true; }
+        catch (Exception ex) { _modalError = UiErrors.Message(L, ex, Log); }
+        finally { _busy = false; }
+        await LoadAsync();
+        if (_editFor is { } open) _editFor = _list.FirstOrDefault(x => x.Id == open.Id);
+        return ok;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        _error = _notice = null;
+        try
+        {
+            await action();
+            _confirmArchive = null;
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        finally { _busy = false; }
+        await LoadAsync();
+    }
+
+    private void GeneratePin() => _newPin = RandomPin();
+
+    private static string RandomPin() =>
+        System.Security.Cryptography.RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+}

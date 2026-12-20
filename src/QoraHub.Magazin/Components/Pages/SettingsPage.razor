@@ -1,0 +1,239 @@
+@page "/settings"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ClubSettingsService Club
+@inject TelegramSettingsService Telegram
+@inject ActorService Actors
+@inject ILogger<SettingsPage> Log
+@inject QoraHub.Magazin.Infrastructure.Backups.SystemHealth Health
+
+<PageTitle>@L["Nav.Settings"]</PageTitle>
+
+<header class="page-header"><div><h1>@L["Nav.Settings"]</h1><div class="page-sub">@L["Mag.Settings.Sub"]</div></div></header>
+
+<ErrorBanner Message="@_error" />
+@if (_notice is not null)
+{
+    <div class="alert alert-success">@_notice</div>
+}
+
+<div class="settings-layout">
+    <nav class="subnav">
+        @foreach (var s in Enum.GetValues<Section>())
+        {
+            <button class="@(s == _section ? "active" : null)" data-test="@("settings-" + s)" @onclick="() => _section = s"><Icon Name="@IconOf(s)" />@L["Mag.Settings.Section." + s]</button>
+        }
+    </nav>
+
+    <div>
+        @switch (_section)
+        {
+            case Section.Store when _club is { } c:
+                <section class="card">
+                    <h2>@L["Mag.Settings.Section.Store"]</h2>
+                    <div class="form-grid">
+                        <label class="field"><span>@L["Mag.StoreName"]</span><input class="input" data-test="store-name" @bind="_name" /></label>
+                        <label class="field"><span>@L["Settings.DayStart"]</span><TimeField @bind-Value="_cutoff" /></label>
+                        <label class="field"><span>@L["Settings.TimeZoneLabel"]</span><input class="input" value="@c.TimeZone" disabled /></label>
+                        <label class="field"><span>@L["Settings.Currency"]</span><input class="input" value="UZS (сум)" disabled /></label>
+                    </div>
+                    <div class="actions"><button class="btn btn-primary" disabled="@_busy" data-test="store-save" @onclick="SaveClubAsync">@L["Common.Save"]</button></div>
+                </section>
+                break;
+
+            case Section.Cash:
+                <section class="card form-card">
+                    <h2>@L["Notes.Title"]</h2>
+                    <label class="field"><span>@L["Notes.List"]</span><input class="input" data-test="cash-notes" @bind="_cashNotes" /></label>
+                    <p class="muted small">@L["Notes.Hint"]</p>
+                    <div class="actions"><button class="btn btn-primary" disabled="@_busy" @onclick="SaveCashNotesAsync">@L["Common.Save"]</button></div>
+                </section>
+                <section class="card">
+                    <h2>@L["Settings.ExpenseCategories"]</h2>
+                    <div class="chips">
+                        @foreach (var cat in _categories)
+                        {
+                            <span class="chip @(_ask == cat.Id ? "active" : null)">@cat.Name <button class="chip-x" data-test="category-delete" @onclick="() => _ask = cat.Id">✕</button></span>
+                        }
+                    </div>
+                    @if (_categories.FirstOrDefault(c => c.Id == _ask) is { } askCat)
+                    {
+                        <div class="alert alert-warn row-between" data-test="category-delete-ask">
+                            <span>@L["Rest13.CategoryDeleteAsk", askCat.Name]</span>
+                            <span class="row" style="gap:8px">
+                                <button class="btn btn-danger btn-sm" disabled="@_busy" data-test="category-delete-go" @onclick="() => RunAsync(() => { _ask = null; return Club.ArchiveExpenseCategoryAsync(askCat.Id); })">@L["Games11.DeleteGo"]</button>
+                                <button class="btn btn-ghost btn-sm" @onclick="() => _ask = null">@L["Book18.Keep"]</button>
+                            </span>
+                        </div>
+                    }
+                    <div class="input-row narrow">
+                        <input class="input" data-test="category-name" @bind="_categoryName" />
+                        <button class="btn btn-ghost" disabled="@_busy" data-test="category-add" @onclick="AddCategoryAsync">@L["Common.Add"]</button>
+                    </div>
+                </section>
+                break;
+
+            case Section.Telegram when _tg is { } t:
+                <section class="card form-card">
+                    <h2>@L["Telegram.Title"]</h2>
+                    <p class="muted">@L["Telegram.Hint"]</p>
+                    <p class="small @(t.TokenProtected is null ? "text-warn" : "text-ok")">@(t.TokenProtected is null ? L["Telegram.NoToken"] : L["Telegram.TokenSaved"])</p>
+                    <label class="field"><span>@L["Telegram.Token"]</span><input class="input mono" type="password" autocomplete="off" placeholder="123456789:AA…" @bind="_token" /></label>
+                    <label class="field"><span>@L["Telegram.Chats"]</span><input class="input mono" placeholder="-1001234567890, 987654321" @bind="_chats" /></label>
+                    <p class="muted small">@L["Telegram.ChatsHint"]</p>
+                    <label class="check"><input type="checkbox" @bind="_topics" /><span>@L["Telegram.Topics"]</span></label>
+                    <p class="muted small">@L["Telegram.TopicsHint"]</p>
+                    <h2>@L["Telegram.Kinds"]</h2>
+                    <div class="checks">
+                        @foreach (var k in NoticeKinds.All)
+                        {
+                            <label class="check"><input type="checkbox" checked="@(!_muted.Contains(k))" @onchange="e => Toggle(k, (bool)e.Value!)" /><span>@L["Notice." + k]</span></label>
+                        }
+                    </div>
+                    <div class="actions">
+                        <button class="btn btn-primary" disabled="@_busy" @onclick="SaveTelegramAsync">@L["Common.Save"]</button>
+                        <button class="btn btn-ghost" disabled="@(_busy || !t.Enabled)" @onclick="TestTelegramAsync"><Icon Name="send" />@L["Telegram.Test"]</button>
+                        @if (t.Topics)
+                        {
+                            <button class="btn btn-ghost" disabled="@_busy" @onclick="ResetTopicsAsync">@L["Telegram.TopicsReset"]</button>
+                        }
+                        @if (t.TokenProtected is not null)
+                        {
+                            <button class="btn btn-danger-ghost" disabled="@_busy" @onclick="RemoveTokenAsync">@L["Telegram.RemoveToken"]</button>
+                        }
+                    </div>
+                    @if (_owner)
+                    {
+                        <h2 style="margin-top:22px">@L["Telegram.BackupTitle"]</h2>
+                        <p class="muted small">@L["Telegram.BackupHint"]</p>
+                        <label class="field"><span>@L["Telegram.BackupChat"]</span><input class="input mono" placeholder="987654321" @bind="_backupChat" /></label>
+                        @if (Health.LastOffsite is { } last)
+                        {
+                            <p class="small @(last.Ok ? "text-ok" : "text-warn")">@(last.Ok ? L["Telegram.BackupSent", Fmt.DateTime(last.At, _tz)] : L["Telegram.BackupNotSent", last.Error ?? ""])</p>
+                        }
+                        <div class="actions">
+                            <button class="btn btn-primary" disabled="@_busy" @onclick="SaveBackupChatAsync">@L["Common.Save"]</button>
+                            <button class="btn btn-ghost" disabled="@(_busy || t.TokenProtected is null || string.IsNullOrEmpty(t.BackupChatId))" @onclick="SendBackupNowAsync"><Icon Name="send" />@L["Telegram.BackupNow"]</button>
+                        </div>
+                    }
+                </section>
+                break;
+
+            case Section.Backup when _club is not null:
+                <section class="card form-card">
+                    <h2>@L["Settings.Backup"]</h2>
+                    <p class="muted">@L["Settings.BackupHint"]</p>
+                    <label class="field"><span>@L["Settings.BackupDir"]</span><input class="input" placeholder="D:\QoraHubMagazinBackups" @bind="_backupDir" /></label>
+                    <div class="actions">
+                        <button class="btn btn-primary" disabled="@_busy" @onclick="SaveClubAsync">@L["Common.Save"]</button>
+                        <button class="btn btn-ghost" disabled="@_busy" @onclick="BackupNowAsync"><Icon Name="database" />@L["Settings.BackupNow"]</button>
+                    </div>
+                    @if (_lastBackup is { } b)
+                    {
+                        <p class="small @(b.Ok ? "text-ok" : "text-warn")">@(b.Ok ? L["Settings.BackupOk", b.File ?? ""] : L["Settings.BackupFail", b.Error ?? ""])</p>
+                    }
+                </section>
+                break;
+        }
+    </div>
+</div>
+
+@code {
+    private enum Section { Store, Cash, Telegram, Backup }
+
+    private Section _section = Section.Store;
+    private ClubSettingsDto? _club;
+    private TelegramSettings? _tg;
+    private IReadOnlyList<ExpenseCategoryDto> _categories = [];
+    private QoraHub.Magazin.Infrastructure.Backups.BackupResult? _lastBackup;
+    private string _name = "", _cashNotes = "", _categoryName = "", _tz = "Asia/Tashkent";
+    private string? _backupDir, _error, _notice, _token, _chats, _backupChat;
+    private TimeOnly _cutoff;
+    private bool _busy, _topics, _owner;
+    private Guid? _ask;
+    private HashSet<string> _muted = [];
+
+    private static string IconOf(Section s) => s switch
+    {
+        Section.Store => "settings", Section.Cash => "wallet", Section.Telegram => "send", _ => "database",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _owner = (await Actors.TryGetAsync()).Actor?.IsOwner == true;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _club = await Club.GetAsync();
+        _name = _club.Name;
+        _cutoff = _club.BusinessDayCutoff;
+        _backupDir = _club.Settings.BackupDirectory;
+        _cashNotes = string.Join(", ", _club.Settings.CashNotes.Select(n => Fmt.Money(n)));
+        _categories = await Club.ListExpenseCategoriesAsync();
+        _lastBackup = Club.LastBackup;
+        _tz = _club.TimeZone;
+        _tg = await Telegram.GetAsync();
+        _chats = string.Join(", ", _tg.ChatIds);
+        _backupChat = _tg.BackupChatId ?? "";
+        _muted = [.. _tg.Muted];
+        _topics = _tg.Topics;
+        _token = null;
+    }
+
+    private void Toggle(string kind, bool on) { if (on) _muted.Remove(kind); else _muted.Add(kind); }
+
+    private static IReadOnlyList<string> Split(string? s) =>
+        (s ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private Task SaveClubAsync() => RunAsync(async () => { await Club.UpdateAsync(_name, _cutoff, _backupDir); _notice = L["Settings.Saved"]; });
+
+    private Task SaveCashNotesAsync() => RunAsync(async () =>
+    {
+        var notes = new List<long>();
+        foreach (var part in _cashNotes.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!Fmt.TryParseMoney(part, out var note) || note <= 0) throw new QoraHub.Magazin.Infrastructure.DomainException(ErrorCodes.ValidationFailed);
+            notes.Add(note);
+        }
+        await Club.UpdateCashNotesAsync(notes);
+        _notice = L["Settings.Saved"];
+    });
+
+    private Task AddCategoryAsync() => RunAsync(async () => { await Club.AddExpenseCategoryAsync(_categoryName); _categoryName = ""; });
+
+    private Task BackupNowAsync() => RunAsync(async () => _lastBackup = await Club.BackupNowAsync());
+
+    private Task SaveTelegramAsync() => RunAsync(async () =>
+    {
+        await Telegram.UpdateAsync(string.IsNullOrWhiteSpace(_token) ? null : _token, Split(_chats), [.. _muted], _topics);
+        _notice = L["Settings.Saved"];
+    });
+
+    private Task TestTelegramAsync() => RunAsync(async () => { await Telegram.TestAsync(); _notice = L["Telegram.TestOk"]; });
+
+    private Task ResetTopicsAsync() => RunAsync(async () => { await Telegram.ResetTopicsAsync(); _notice = L["Telegram.TopicsResetOk"]; });
+
+    private Task RemoveTokenAsync() => RunAsync(() => Telegram.UpdateAsync("", Split(_chats), [.. _muted]));
+
+    private Task SaveBackupChatAsync() => RunAsync(async () => { await Telegram.UpdateBackupChatAsync(_backupChat); _notice = L["Settings.Saved"]; });
+
+    private Task SendBackupNowAsync() => RunAsync(async () => { await Telegram.SendBackupNowAsync(); _notice = L["Telegram.BackupNowOk"]; });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        var keep = _notice;
+        _error = _notice = null;
+        try
+        {
+            await action();
+            keep = _notice;
+            await LoadAsync();
+            _notice = keep;
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        finally { _busy = false; }
+    }
+}

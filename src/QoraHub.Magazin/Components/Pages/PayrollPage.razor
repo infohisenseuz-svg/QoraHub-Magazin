@@ -1,0 +1,333 @@
+@page "/payroll"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using QoraHub.Magazin.Modules.Staff
+@inject PayrollService Payroll
+@inject QoraHub.Magazin.Modules.Reports.ExportService Export
+@inject QoraHub.Magazin.Modules.Reports.ExportService Reports
+@inject IJSRuntime JS
+@inject ILogger<PayrollPage> Log
+
+@* R-PAY (owner 2026-10-04, 0.26): pay of the employees by their shifts — only the owner.
+   0.46 R-ADMIN-LIVE (picture zarplata_zhivoy): month cards, one card per employee with the same breakdown as a stacked bar,
+   the rates behind «изменить» on the card; the sums come only from PayrollService.MonthAsync (unchanged). *@
+<PageTitle>@L["Pay.Title"]</PageTitle>
+
+<header class="page-header">
+    <div>
+        <h1>@L["Pay.Title"]</h1>
+        <div class="page-sub">@L["Pay.Sub"]</div>
+    </div>
+    <div class="page-actions">
+        @* 0.45: the month in words of the chosen language («Октябрь 2026»), not the browser's «October 2026» *@
+        <div class="month-nav">
+            <button class="btn btn-ghost btn-sm" title="@L["Pay.PrevMonth"]" @onclick="() => MoveMonthAsync(-1)">‹</button>
+            <b data-test="pay-month">@MonthName(_month)</b>
+            <button class="btn btn-ghost btn-sm" title="@L["Pay.NextMonth"]" @onclick="() => MoveMonthAsync(1)">›</button>
+        </div>
+        <button class="btn btn-ghost" disabled="@_busy" @onclick="DownloadAsync"><Icon Name="down" />@L["Export.Excel"]</button>
+    </div>
+</header>
+
+<ErrorBanner Message="@_error" />
+@if (_notice is not null) { <div class="alert alert-success">@_notice</div> }
+
+@if (_info is not null)
+{
+    var cashShort = _info.CashShortage.Values.Sum();
+    var deducted = _rows.Sum(r => r.Shortage);
+    var owed = _rows.Where(r => r.Left > 0).ToList();
+    <div class="kpi-row live-kpis pay-kpis">
+        <div class="kpi pay-kpi-acc">
+            <div class="kpi-label">@L["Pay46.Accrued", MonthWord(_month)]</div>
+            <div class="kpi-value">@Fmt.Money(_rows.Sum(r => r.Total))</div>
+            <div class="kpi-sub muted">@L["Pay46.AccruedSub", Cards.Count(), _rows.Sum(r => r.Hours).ToString("0.#")]</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">@L["Pay.Paid"]</div>
+            <div class="kpi-value text-ok">@Fmt.Money(_rows.Sum(r => r.Paid))</div>
+            <div class="kpi-sub muted">@L["Pay46.PaidOf", _rows.Count(r => r.Total > 0 && r.Left <= 0), _rows.Count(r => r.Total > 0)]</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">@L["Pay46.Left"]</div>
+            <div class="kpi-value text-warn">@Fmt.Money(owed.Sum(r => r.Left))</div>
+            <div class="kpi-sub muted pay-ellipsis">@(owed.Count > 0 ? string.Join(", ", owed.Select(r => r.Name)) : L["Pay46.AllPaid"])</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">@L["Pay46.CashShortage"]</div>
+            <div class="kpi-value @(cashShort > 0 ? "text-danger" : null)">@(cashShort > 0 ? "−" + Fmt.Money(cashShort) : "0")</div>
+            <div class="kpi-sub muted">@(cashShort == 0 ? L["Pay46.ShortageNone"] : deducted == 0 ? L["Pay46.ShortageNotDeducted"]
+                : deducted >= cashShort ? L["Pay46.ShortageDeducted"] : L["Pay46.ShortagePartly", Fmt.Money(deducted)])</div>
+        </div>
+    </div>
+}
+
+<div class="pay-cols">
+    <div class="pay-main">
+        @if (_rows.Count == 0) { <p class="muted pay-empty">@L["Pay.Empty"]</p> }
+        @{ var maxGross = Math.Max(1, Cards.Select(c => Gross(c.Row, Bonus(c.Id))).DefaultIfEmpty(0).Max()); }
+        @foreach (var c in Cards)
+        {
+            var r = c.Row;
+            var bonus = Bonus(c.Id);
+            var fines = Fines(c.Id);
+            var time = r is null ? 0 : r.ForHours + r.ForShifts;
+            var open = _open.Contains(c.Id);
+            <article class="pay-emp @(c.Rule?.Changed == true ? "changed" : null) @(r is { Total: > 0, Left: <= 0 } ? "paid" : null)" data-test="pay-card">
+                <div class="pay-who">
+                    <span class="avatar avatar-sq av-@(c.Name.Sum(ch => ch) % 6)">@(c.Name.Length > 0 ? c.Name[..1].ToUpperInvariant() : "?")</span>
+                    <div class="pay-name">
+                        <b>@c.Name</b>
+                        @if (_info?.Roles.GetValueOrDefault(c.Id) is { } role) { <small>@role</small> }
+                        <small>@L["Pay46.ShiftsHours", r?.Shifts ?? 0, (r?.Hours ?? 0).ToString("0.#")]</small>
+                    </div>
+                </div>
+                <div class="pay-mid">
+                    <div class="pay-stack">
+                        <i class="s-time" style="width:@Pct(time, maxGross)%"></i><i class="s-shop" style="width:@Pct(r?.ForShop ?? 0, maxGross)%"></i>
+                        <i class="s-game" style="width:@Pct(r?.ForRevenue ?? 0, maxGross)%"></i><i class="s-bonus" style="width:@Pct(bonus, maxGross)%"></i>
+                    </div>
+                    <div class="pay-leg">
+                        <span><i class="s-time"></i>@L["Pay46.LegTime"] <b>@Fmt.Money(time)</b></span>
+                        <span><i class="s-shop"></i>@L["Pay46.LegShop"] <b>@Fmt.Money(r?.ForShop ?? 0)</b></span>
+                        <span><i class="s-bonus"></i>@L["Pay46.LegBonus"] <b>@Fmt.Money(bonus)</b></span>
+                        @if (fines != 0) { <span class="text-danger"><i class="s-minus"></i>@L["Pay46.LegFines"] <b class="text-danger">−@Fmt.Money(fines)</b></span> }
+                        @if (r is { Shortage: > 0 }) { <span class="text-danger"><i class="s-minus"></i>@L["Pay46.LegShortage"] <b class="text-danger">−@Fmt.Money(r.Shortage)</b></span> }
+                    </div>
+                    <div class="pay-rate">
+                        @if (c.Rule is { } f)
+                        {
+                            <span>@L["Pay46.Rate"]</span> <b>@RateText(f.Current)</b>
+                            <span> · </span><button class="pay-link" data-test="pay-rate-edit" @onclick="() => Toggle(c.Id)">@(open ? L["Pay46.Collapse"] : L["Pay46.Change"])</button>
+                        }
+                    </div>
+                </div>
+                <div class="pay-pay">
+                    <div class="pay-l">@L["Pay46.ToPay"]</div>
+                    <div class="pay-v @(r is { Total: > 0 } ? null : "muted")">@Fmt.Money(r?.Total ?? 0)</div>
+                    @if (r is { Left: > 0 })
+                    {
+                        @if (r.Paid > 0) { <div class="pay-note">@L["Pay46.PaidPart", Fmt.Money(r.Paid)]</div> }
+                        <button class="btn btn-ghost btn-sm pay-out" disabled="@_busy" data-test="pay-out" @onclick="() => PayAsync(r)"><Icon Name="cash" />@(r.Paid > 0 ? L["Pay46.PayOutLeft", Fmt.Money(r.Left)] : L["Pay46.PayOut"])</button>
+                    }
+                    else if (r is { Total: > 0 })
+                    {
+                        <span class="pay-ok"><Icon Name="check" />@(LastPayout(c.Id) is { } at ? L["Pay46.PaidOn", Day(at)] : L["Pay.Done"])</span>
+                    }
+                    @* 1.13 R-REST-13-18: «ставка не задана» once — in the rate line, not again here *@
+                </div>
+                @if (open && c.Rule is { } rf)
+                {
+                    <div class="pay-edit" data-test="pay-rule">
+                        <label class="field"><span>@L["Pay.PerHour"]</span><input class="input input-sm input-money" @bind="rf.PerHour" /></label>
+                        <label class="field"><span>@L["Pay.PerShift"]</span><input class="input input-sm input-money" @bind="rf.PerShift" /></label>
+                        <label class="field"><span>@L["Pay.ShopPercent"]</span><input class="input input-sm" type="number" min="0" max="100" @bind="rf.ShopPercent" /></label>
+                        <label class="pay-check"><input type="checkbox" @bind="rf.DeductShortage" /> @L["Pay.DeductShortage"]</label>
+                    </div>
+                }
+            </article>
+        }
+
+        @{ var changed = _rules.Count(r => r.Changed); }
+        <section class="card pay-rules @(changed > 0 ? "has-changes" : null)" data-unsaved="@L["Unsaved.Text"]" data-unsaved-save="@L["Common.Save"]" data-unsaved-leave="@L["Unsaved.Leave"]" data-unsaved-nobar>
+            <div class="pay-head">
+                <h2><Icon Name="settings" />@L["Pay.Rules"]</h2>
+                <span>@(changed > 0 ? L["Pay46.ChangedCount", changed] : L["Pay46.RulesSub"])</span>
+                <button class="btn btn-primary btn-sm" disabled="@(_busy || changed == 0)" data-test="pay-save-all" @onclick="SaveRulesAsync">@L["Pay.SaveAll"]</button>
+            </div>
+            <div class="muted small">@L["Pay46.RulesHint"]</div>
+        </section>
+    </div>
+
+    <div class="pay-side">
+        <section class="card">
+            <div class="pay-head"><h2>@L["Pay46.AdjTitle"]</h2><span>@MonthWord(_month)</span></div>
+            <p class="muted small">@L["Pay.AdjustHint"]</p>
+            <div class="pay-sign">
+                <button class="@(_adjFine ? null : "on")" data-test="pay-adj-bonus" @onclick="() => _adjFine = false">@L["Pay46.Bonus"]</button>
+                <button class="@(_adjFine ? "on fine" : null)" data-test="pay-adj-fine" @onclick="() => _adjFine = true">@L["Pay46.Fine"]</button>
+            </div>
+            <label class="field"><span>@L["Export.Employee"]</span>
+                <select class="input" data-test="pay-adj-employee" @bind="_adjEmployee"><option value="">@L["Rest13.PickEmployee"]</option>@foreach (var r in _rules) { <option value="@r.EmployeeId">@r.Name</option> }</select>
+            </label>
+            <label class="field"><span>@L["Export.Amount"]</span><input class="input input-money" inputmode="numeric" placeholder="50 000" data-test="pay-adj-amount" @bind="_adjAmount" @bind:event="oninput" /></label>
+            <label class="field"><span>@L["Pay46.Reason"]</span><input class="input" placeholder="@L["Pay46.ReasonPlaceholder"]" data-test="pay-adj-reason" @bind="_adjComment" @bind:event="oninput" /></label>
+            @* 1.13 R-REST-13-15: the button waits for an employee and a sum, and says which is missing *@
+            <button class="btn btn-ghost" disabled="@(_busy || AdjWhy is not null)" data-test="pay-adj-add" @onclick="AddAdjustmentAsync"><Icon Name="plus" />@(AdjWhy ?? L["Common.Add"])</button>
+        </section>
+
+        <section class="card pay-hist">
+            <div class="pay-head"><h2>@L["Pay46.History"]</h2></div>
+            @foreach (var p in (_info?.Payouts ?? []).OrderByDescending(p => p.PaidAt))
+            {
+                <div class="pay-hrow">
+                    <span class="pay-hico ok"><Icon Name="check" /></span>
+                    <div>@L["Pay46.HistPaid", NameOf(p.EmployeeId)]<small>@Day(p.PaidAt)</small></div>
+                    <b>@Fmt.Money(p.Amount)</b>
+                </div>
+            }
+            @foreach (var a in _adjustments.OrderByDescending(a => a.At))
+            {
+                <div class="pay-hrow">
+                    <span class="pay-hico @(a.Amount > 0 ? "ok" : "bad")"><Icon Name="@(a.Amount > 0 ? "plus" : "minus")" /></span>
+                    <div>@(a.Amount > 0 ? L["Pay46.HistBonus", NameOf(a.EmployeeId)] : L["Pay46.HistFine", NameOf(a.EmployeeId)])<small>@Day(a.At) · @a.Comment</small></div>
+                    <b class="@(a.Amount < 0 ? "text-danger" : "text-ok")">@Fmt.SignedMoney(a.Amount)</b>
+                    @if (_askAdj != a.Id) { <button class="btn btn-ghost btn-sm" title="@L["Common.Delete"]" disabled="@_busy" data-test="pay-adj-delete" @onclick="() => _askAdj = a.Id">✕</button> }
+                </div>
+                @* 1.13 R-REST-13-17: ✕ asks first *@
+                @if (_askAdj == a.Id)
+                {
+                    <div class="pay-ask" data-test="pay-adj-delete-ask">
+                        <span>@L["Rest13.AdjDeleteAsk"]</span>
+                        <button class="btn btn-danger btn-sm" disabled="@_busy" data-test="pay-adj-delete-go" @onclick="() => RunAsync(() => { _askAdj = null; return Payroll.DeleteAdjustmentAsync(a.Id); })">@L["Games11.DeleteGo"]</button>
+                        <button class="btn btn-ghost btn-sm" @onclick="() => _askAdj = null">@L["Book18.Keep"]</button>
+                    </div>
+                }
+            }
+            @if (_adjustments.Count == 0) { <div class="pay-hrow muted">@L["Pay46.NoAdjustments"]</div> }
+        </section>
+    </div>
+</div>
+
+@code {
+    private sealed class RuleForm(PayRuleDto r)
+    {
+        public Guid EmployeeId { get; } = r.EmployeeId;
+        public string Name { get; } = r.Name;
+        public string PerHour { get; set; } = Fmt.Money(r.PerHour);
+        public string PerShift { get; set; } = Fmt.Money(r.PerShift);
+        public int ShopPercent { get; set; } = r.ShopPercent;
+        public int RevenuePercent { get; set; } = r.RevenuePercent;
+        public bool DeductShortage { get; set; } = r.DeductShortage;
+        public PayRuleDto Saved { get; } = r;
+        public PayRuleDto Current => new(EmployeeId, Name, Money(PerHour), Money(PerShift), ShopPercent, RevenuePercent, DeductShortage);
+        public bool Changed => Current != Saved;
+    }
+
+    /// <summary>0.46: one card — an active employee (with his rule form) and/or a pay row of the month.</summary>
+    private sealed record PayCard(Guid Id, string Name, PayrollRow? Row, RuleForm? Rule);
+
+    private DateOnly _month;
+    private IReadOnlyList<PayrollRow> _rows = [];
+    private List<RuleForm> _rules = [];
+    private IReadOnlyList<PayAdjustmentDto> _adjustments = [];
+    private PayMonthInfo? _info;
+    private readonly HashSet<Guid> _open = [];
+    private string? _error, _notice, _adjEmployee, _adjAmount, _adjComment;
+    private bool _busy, _adjFine;
+    private Guid? _askAdj;
+    private string? AdjWhy => !Guid.TryParse(_adjEmployee, out _) ? L["Rest13.PickEmployee"].Value
+        : Money(_adjAmount?.Replace("−", "").Replace("-", "")) <= 0 ? L["Rest13.EnterSum"].Value
+        : string.IsNullOrWhiteSpace(_adjComment) ? L["Rest13.EnterReason"].Value : null;
+
+    private IEnumerable<PayCard> Cards =>
+        _rules.Select(f => new PayCard(f.EmployeeId, f.Name, _rows.FirstOrDefault(r => r.EmployeeId == f.EmployeeId), f))
+            .Concat(_rows.Where(r => _rules.All(f => f.EmployeeId != r.EmployeeId)).Select(r => new PayCard(r.EmployeeId, r.Name, r, null)))
+            .OrderBy(c => c.Name);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _month = PayrollService.First(await Reports.TodayAsync());
+            await LoadAsync();
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+    }
+
+    private async Task LoadAsync()
+    {
+        _rows = await Payroll.MonthAsync(_month);
+        // 0.46: rates typed on a card but not saved yet survive «Выплатить», a bonus or a month switch
+        // (the rule did not change on the server meanwhile); «Сохранить всё» still writes only the changed rows.
+        var pending = _rules.Where(r => r.Changed).ToDictionary(r => r.EmployeeId);
+        _rules = (await Payroll.RulesAsync()).Select(r =>
+        {
+            var f = new RuleForm(r);
+            if (pending.TryGetValue(r.EmployeeId, out var old) && old.Saved == r)
+                (f.PerHour, f.PerShift, f.ShopPercent, f.RevenuePercent, f.DeductShortage) = (old.PerHour, old.PerShift, old.ShopPercent, old.RevenuePercent, old.DeductShortage);
+            return f;
+        }).ToList();
+        _adjustments = await Payroll.AdjustmentsAsync(_month);
+        _info = await Payroll.MonthInfoAsync(_month);
+    }
+
+    private Task MoveMonthAsync(int by)
+    {
+        _month = _month.AddMonths(by);
+        return RunAsync(() => Task.CompletedTask);
+    }
+
+    private static string MonthName(DateOnly m)
+    {
+        var name = System.Globalization.CultureInfo.CurrentUICulture.DateTimeFormat.MonthNames[m.Month - 1];
+        return (name.Length > 0 ? char.ToUpper(name[0]) + name[1..] : name) + " " + m.Year;
+    }
+
+    /// <summary>«октябрь» for «Начислено за октябрь» — the month in the language of the interface.</summary>
+    private static string MonthWord(DateOnly m) => System.Globalization.CultureInfo.CurrentUICulture.DateTimeFormat.MonthNames[m.Month - 1].ToLower();
+
+    private long Bonus(Guid id) => _adjustments.Where(a => a.EmployeeId == id && a.Amount > 0).Sum(a => a.Amount);
+    private long Fines(Guid id) => _adjustments.Where(a => a.EmployeeId == id && a.Amount < 0).Sum(a => -a.Amount);
+    private static long Gross(PayrollRow? r, long bonus) => (r is null ? 0 : r.ForHours + r.ForShifts + r.ForShop + r.ForRevenue) + bonus;
+    private static string Pct(long part, long of) =>
+        (part <= 0 ? 0 : Math.Min(100, part * 100.0 / of)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    private DateTimeOffset? LastPayout(Guid id) => _info?.Payouts.Where(p => p.EmployeeId == id).Select(p => (DateTimeOffset?)p.PaidAt).LastOrDefault();
+    private string Day(DateTimeOffset t) => Fmt.DateTime(t, _info?.TimeZone ?? "UTC")[..5];
+    private string NameOf(Guid id) => Cards.FirstOrDefault(c => c.Id == id)?.Name ?? "—";
+    private void Toggle(Guid id) { if (!_open.Remove(id)) _open.Add(id); }
+
+    private string RateText(PayRuleDto r)
+    {
+        var parts = new List<string>();
+        if (r.PerHour > 0) parts.Add(L["Pay46.RateHour", Fmt.Money(r.PerHour)]);
+        if (r.PerShift > 0) parts.Add(L["Pay46.RateShift", Fmt.Money(r.PerShift)]);
+        if (r.ShopPercent > 0) parts.Add(L["Pay46.RateShop", r.ShopPercent]);
+        if (r.DeductShortage) parts.Add(L["Pay46.RateDeduct"]);
+        return parts.Count > 0 ? string.Join(" · ", parts) : L["Pay46.NoRate"];
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true; _error = _notice = null;
+        try { await action(); await LoadAsync(); }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        finally { _busy = false; }
+    }
+
+    private static long Money(string? s) => Fmt.TryParseMoney(s, out var v) ? v : 0;
+
+    /// <summary>0.45: one «Сохранить всё» for all employees; only the changed rows are written (they are highlighted).</summary>
+    private Task SaveRulesAsync() => RunAsync(async () =>
+    {
+        foreach (var r in _rules.Where(r => r.Changed)) await Payroll.SaveRuleAsync(r.Current);
+        _notice = L["Common.Saved"];
+    });
+
+    /// <summary>The sign comes from «+ Премия / − Штраф»; a typed minus still means a fine (as before 0.46).</summary>
+    private Task AddAdjustmentAsync() => RunAsync(async () =>
+    {
+        var text = (_adjAmount ?? "").Replace(" ", "").Replace(" ", "").Replace("−", "-");
+        if (!Guid.TryParse(_adjEmployee, out var emp) || !long.TryParse(text, out var amount))
+            throw new QoraHub.Magazin.Infrastructure.DomainException(ErrorCodes.ValidationFailed);
+        if (_adjFine || amount < 0) amount = -Math.Abs(amount);
+        await Payroll.AddAdjustmentAsync(emp, _month, amount, _adjComment ?? "");
+        _adjAmount = _adjComment = null;
+    });
+
+    private Task PayAsync(PayrollRow r) => RunAsync(async () =>
+    {
+        await Payroll.MarkPaidAsync(r.EmployeeId, _month, r.Left);
+        _notice = L["Pay.PaidNotice", r.Name, Fmt.Money(r.Left)];
+    });
+
+    private async Task DownloadAsync()
+    {
+        try
+        {
+            var f = await Export.PayrollAsync(_month);
+            await JS.InvokeVoidAsync("qorahub.download", f.Name, f.Base64, QoraHub.Magazin.Infrastructure.ExcelBook.ContentType);
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+    }
+}

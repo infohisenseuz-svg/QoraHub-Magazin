@@ -1,0 +1,77 @@
+@* Shown when no shift is open: money operations are blocked until a shift is opened (R-SHIFT-2). *@
+@inject ShiftService Shifts
+@inject ActorService Actors
+@inject ClubSettingsService Club
+@inject ShiftGate Gate
+<div class="banner">
+    <div>
+        <div class="strong">@L["Shift.NotOpenTitle"]</div>
+        <div class="muted small">@L["Shift.NotOpenText"]</div>
+        @if (_handover is { HandoverNote: { } note } prev)
+        {
+            @* R-ADMIN-EASY-6 (0.93): the note of the previous shift, read before opening *@
+            <div class="handover small" data-test="handover-banner"><Icon Name="list" /> <b>@L["Handover.From", prev.ClosedByName ?? prev.OpenedByName, Fmt.DateTime(prev.ClosedAt ?? prev.OpenedAt, _tz)]</b> @note</div>
+        }
+    </div>
+    @if (_canOpen)
+    {
+        <div class="banner-actions">
+            <label class="field inline">
+                <span>@L["Shift.OpeningCash"]</span>
+                <input class="input input-money" @bind="_cash" />
+            </label>
+            @* R-SHIFT-9: the shift opens only with the PIN of whoever is logged in. *@
+            <label class="field inline">
+                <span>@L["Shift.YourPin"]</span>
+                <input class="input input-pass" type="password" autocomplete="off" maxlength="100" data-test="shift-password"
+                       @bind="_pin" @bind:event="oninput" @onkeydown="OnPinKey" />
+            </label>
+            <button class="btn btn-primary" disabled="@_busy" @onclick="OpenAsync">@L["Shift.Open"]</button>
+        </div>
+    }
+    <ErrorBanner Message="@_error" />
+</div>
+@code {
+    [Parameter] public EventCallback OnOpened { get; set; }
+    private bool _canOpen, _busy;
+    private string _cash = "0";
+    private string _pin = "";
+    private readonly Guid _operationId = Guid.NewGuid();
+    private string? _error;
+    private ShiftDto? _handover;
+    private string _tz = "Asia/Tashkent";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (actor, _) = await Actors.TryGetAsync();
+        _canOpen = actor?.Has(Permissions.ShiftsOperate) == true;
+        if (_canOpen) _cash = Fmt.Money(await Shifts.SuggestOpeningCashAsync());
+        if (actor is not null)
+        {
+            _handover = await Shifts.LastHandoverAsync();
+            if (_handover is not null) _tz = (await Club.GetAsync()).TimeZone;
+        }
+    }
+
+    private async Task OnPinKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !_busy) await OpenAsync();
+    }
+
+    private async Task OpenAsync()
+    {
+        if (!Fmt.TryParseMoney(_cash, out var amount)) { _error = L["Error.amount_invalid"]; return; }
+        if (string.IsNullOrWhiteSpace(_pin)) { _error = L["Shift.PinRequired"]; return; }
+        _busy = true;
+        try
+        {
+            var pin = _pin;
+            _pin = "";
+            await Shifts.OpenAsync(_operationId, amount, pin);
+            await OnOpened.InvokeAsync();
+            Gate.NotifyOpened(); // R-SIMPLE-5: the top bar and the other banners of this tab update at once
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex); }
+        finally { _busy = false; }
+    }
+}

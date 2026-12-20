@@ -1,0 +1,16 @@
+@page "/error"
+@layout AuthLayout
+
+<PageTitle>@L["Common.ErrorTitle"]</PageTitle>
+
+<h1 class="auth-title">@L["Common.ErrorTitle"]</h1>
+<p class="muted">@L["Common.ErrorText"]</p>
+@if (!string.IsNullOrEmpty(TraceId))
+{
+    <p class="muted small">Trace ID: <code>@TraceId</code></p>
+}
+<a class="btn btn-primary btn-block" href="./">@L["Common.Home"]</a>
+
+@code {
+    [SupplyParameterFromQuery] public string? TraceId { get; set; }
+}

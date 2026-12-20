@@ -1,0 +1,378 @@
+@page "/cash"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@implements IDisposable
+@inject ShiftService Shifts
+@inject ShiftGate Gate
+@inject FinanceService Finance
+@inject ClubSettingsService Club
+@inject ActorService Actors
+@inject TimeProvider Time
+@inject ILogger<CashPage> Log
+
+<PageTitle>@L["Nav.Cash"]</PageTitle>
+
+<header class="page-header">
+    <div>
+        <h1>@L["Nav.Cash"]</h1>
+        @if (_shift is { } sh)
+        {
+            <div class="page-sub"><span class="dot"></span> @L["Cash.ShiftInfo", sh.OpenedByName, Fmt.DateTime(sh.OpenedAt, _tz), Fmt.Money(sh.OpeningCash)]</div>
+        }
+    </div>
+    <div class="page-actions">
+        @if (_shift is not null && _canMove) { <button class="btn btn-ghost" data-test="cash-move" @onclick="OpenMove"><Icon Name="cash" />@L["Mag.Cash.Move"]</button> }
+        @if (_shift is not null && _canExpense) { <button class="btn btn-danger-ghost" @onclick="OpenExpense"><Icon Name="down" />@L["Cash.AddExpense"]</button> }
+    </div>
+</header>
+
+@* R-CASH-17-2 (1.7): with a window open its error is shown inside the window, not behind it *@
+@if (!AnyWindow) { <ErrorBanner Message="@_error" /> }
+@if (_notice is not null)
+{
+    <div class="alert alert-success">@_notice</div>
+}
+@if (_loaded && _shift is null)
+{
+    <ShiftBanner />
+}
+
+@if (_shift is not null && _handover is { HandoverNote: { } note } prev)
+{
+    @* R-ADMIN-EASY-6 (0.93): what the previous shift left for this one *@
+    <div class="alert alert-info handover" data-test="handover-note"><Icon Name="list" /> <b>@L["Handover.From", prev.ClosedByName ?? prev.OpenedByName, Fmt.DateTime(prev.ClosedAt ?? prev.OpenedAt, _tz)]</b> @note</div>
+}
+
+@if (_loaded && _shift is null && _last is { } last)
+{
+    @* R-SIMPLE-4 (0.94): with no shift open, how the last one ended — the new admin sees it in the morning *@
+    var ls = last.Shift;
+    <section class="card" data-test="cash-last-shift">
+        <div class="row-between"><h2>@L["Cash.LastShift"]</h2></div>
+        <div class="muted small">@L["Cash.LastShiftWho", Fmt.DateTime(ls.OpenedAt, _tz), ls.OpenedByName, ls.ClosedAt is { } ca ? Fmt.DateTime(ca, _tz) : "—", ls.ClosedByName ?? "—"]</div>
+        <div class="money-grid wide">
+            <div><span class="label">@L["Cash.ShiftRevenue"]</span><span class="money">@Fmt.Money(last.Totals.Revenue)</span></div>
+            <div><span class="label">@L["Shift.Expected"]</span><span class="money">@Fmt.Money(ls.ExpectedCash ?? 0)</span></div>
+            <div><span class="label">@L["Shift.CountedCash"]</span><span class="money">@Fmt.Money(ls.CountedCash ?? 0)</span></div>
+            <div><span class="label">@L["Shift.Difference"]</span><span class="money @((ls.CashDifference ?? 0) == 0 ? "text-ok" : "text-warn")">@Fmt.SignedMoney(ls.CashDifference ?? 0)</span></div>
+        </div>
+        @if (ls.Comment is { } cm) { <div class="muted small">@L["Common.Comment"]: @cm</div> }
+    </section>
+}
+
+@if (_shift is { } s && _totals is { } t)
+{
+    var longShift = _now - s.OpenedAt > ShiftService.LongShift;
+    @if (longShift && _canClose)
+    {
+        @* R-CASH-17-8 (1.7): a soft reminder when the shift runs too long (the same 16 h as on the dashboard) *@
+        <div class="cash-long" data-test="long-shift">
+            <span class="kpi-icon" style="background:var(--warn-soft);color:var(--warn)"><Icon Name="clock" /></span>
+            <div class="grow"><div class="strong">@L["Cash17.LongTitle", Fmt.Short(_now - s.OpenedAt)]</div><div class="muted small">@L["Cash17.LongText"]</div></div>
+            <button class="btn btn-warn-ghost btn-sm" @onclick="Gate.ShowWindow">@L["Shift.Close"]</button>
+        </div>
+    }
+
+    <section class="kpi-row">
+        <div class="kpi kpi-big ok"><div class="row-between"><span class="kpi-label">@L["Money.CashInTill"]</span><Icon Name="cash" /></div><div class="kpi-value" data-test="cash-in-till">@Fmt.Money(s.OpeningCash + t.NetCash)</div><div class="kpi-sub">@L["Cash.WithOpening", Fmt.Money(s.OpeningCash)]</div></div>
+        <div class="kpi kpi-big info"><div class="row-between"><span class="kpi-label">@L["Money.Card"]</span><Icon Name="card" /></div><div class="kpi-value">@Fmt.Money(t.NetCard)</div><div class="kpi-sub">@L["Cash.ForShift"]</div></div>
+        <div class="kpi kpi-big danger"><div class="row-between"><span class="kpi-label">@L["Money.Expenses"]</span><Icon Name="down" /></div><div class="kpi-value">@Fmt.Money(t.ExpensesCash + t.ExpensesCard)</div><div class="kpi-sub">@L["Cash.ForShift"]</div></div>
+        <div class="kpi kpi-big warn"><div class="row-between"><span class="kpi-label">@L["Mag.Cash.Moves"]</span><Icon Name="wallet" /></div><div class="kpi-value" data-test="cash-moves">@Fmt.SignedMoney(t.CashIn - t.CashOut)</div><div class="kpi-sub">@L["Mag.Cash.MovesSplit", Fmt.Money(t.CashIn), Fmt.Money(t.CashOut)]</div></div>
+    </section>
+
+    @if (_canClose && !longShift)
+    {
+        <section class="card row-between">
+            <div class="row"><span class="kpi-icon" style="background:var(--warn-soft);color:var(--warn)"><Icon Name="clock" /></span>
+                <div><div class="strong">@L["Shift.Close"]</div><div class="muted small">@L["Cash.CloseSub"]</div></div></div>
+            <button class="btn btn-warn-ghost" @onclick="Gate.ShowWindow">@L["Shift.Close"] →</button>
+        </section>
+    }
+
+    <section class="card table-card">
+        @* R-CASH-17-13/14 (1.7): a search and two lists in one row instead of two rows of buttons *@
+        <div class="table-toolbar cash-tools">
+            <h2>@L["Cash.Operations"]</h2>
+            <label class="search cash-search"><Icon Name="search" /><input placeholder="@L["Cash17.Search"]" data-test="cash-search" @bind="_query" @bind:event="oninput" /></label>
+            <select class="input" data-test="op-filter" @bind="_opFilter">
+                @foreach (var f in LedgerView.Filters)
+                {
+                    <option value="@f">@(f == OpFilter.All ? L["Cash17.AllOps"] : L["Mag.Cash.Filter." + f])</option>
+                }
+            </select>
+            <select class="input" data-test="method-filter" @bind="_methodText">
+                <option value="">@L["Cash17.AllMethods"]</option>
+                @foreach (var m in new[] { PaymentMethod.Cash, PaymentMethod.Card })
+                {
+                    <option value="@m">@L["Pay." + m]</option>
+                }
+            </select>
+        </div>
+        @{ var rows = Shown.ToList(); }
+        <table class="table cash-table">
+            <thead><tr><th>@L["Common.Time"]</th><th>@L["Cash.Operation"]</th><th>@L["Cash.Details"]</th><th>@L["Cash.Employee"]</th><th>@L["Cash.Method"]</th><th class="num">@L["Common.Amount"]</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var (e, day) in rows)
+                {
+                    @if (day is not null)
+                    {
+                        @* R-CASH-17-6 (1.7): a shift over midnight — the rows are split by day *@
+                        <tr class="cash-day" data-test="cash-day"><td colspan="7">@day</td></tr>
+                    }
+                    <tr class="@(e.IsReversed ? "row-muted" : null)">
+                        <td class="mono muted">@Fmt.Time(e.OccurredAt, _tz)</td>
+                        <td><span class="badge badge-soft @LedgerView.Badge(e.Type)">@L["Ledger." + e.Type]</span></td>
+                        <td class="muted">@e.Details@(e.Comment is null ? "" : (e.Details is null ? "" : " · ") + e.Comment)</td>
+                        <td class="muted">@e.EmployeeName</td>
+                        <td>@L["Pay." + e.PaymentMethod]</td>
+                        <td class="num strong @AmountCss(e)">@AmountText(e)</td>
+                        <td>
+                            @if (CanReverse(e))
+                            {
+                                <button class="btn btn-ghost btn-sm" @onclick="() => OpenReverse(e)">@L["Cash.Reverse"]</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @* R-CASH-17-15 (1.7): on a phone the rows are cards — the amount is always seen *@
+        <div class="cash-cards" data-test="cash-cards">
+            @foreach (var (e, day) in rows)
+            {
+                @if (day is not null) { <div class="cash-card-day">@day</div> }
+                <div class="cash-card @(e.IsReversed ? "row-muted" : null)">
+                    <div class="cc-main"><span class="badge badge-soft @LedgerView.Badge(e.Type)">@L["Ledger." + e.Type]</span></div>
+                    <div class="cc-amount strong @AmountCss(e)">@AmountText(e)</div>
+                    <div class="cc-sub muted small">@Fmt.Time(e.OccurredAt, _tz) · @L["Pay." + e.PaymentMethod]@(string.IsNullOrEmpty(e.Details) ? "" : " · " + e.Details)</div>
+                    @if (CanReverse(e)) { <button class="btn btn-ghost btn-sm" @onclick="() => OpenReverse(e)">@L["Cash.Reverse"]</button> }
+                </div>
+            }
+        </div>
+        @if (Filtered.Count() > _take)
+        {
+            <div class="cash-more"><button class="btn btn-ghost btn-sm" data-test="cash-more" @onclick="() => _take += PageSize">@L["Cash17.ShowMore", Math.Min(PageSize, Filtered.Count() - _take)]</button></div>
+        }
+        <div class="table-footer">@L["Cash.Shown", rows.Count, _entries.Count] <span class="muted">· @L["Cash17.NewestFirst"]</span></div>
+    </section>
+}
+
+<Modal Visible="_moveOpen" VisibleChanged="v => _moveOpen = v" Title="@L["Mag.Cash.Move"]" Subtitle="@L["Mag.Cash.MoveSub"]" IconName="cash">
+    <ChildContent>
+        <div class="field"><span>@L["Mag.Cash.MoveKind"]</span>
+            <div class="opt-grid">
+                <button type="button" class="opt @(_moveIn ? "active" : null)" data-test="move-in" @onclick="() => _moveIn = true">@L["Ledger.CashIn"]</button>
+                <button type="button" class="opt @(!_moveIn ? "active" : null)" data-test="move-out" @onclick="() => _moveIn = false">@L["Ledger.CashOut"]</button>
+            </div>
+        </div>
+        <label class="field"><span>@L["Common.Amount"]</span><input class="input input-money" inputmode="numeric" placeholder="0" data-test="move-amount" @bind="_moveAmount" @bind:event="oninput" /></label>
+        <label class="field"><span>@L["Common.Comment"]</span><input class="input" data-test="move-comment" placeholder="@L["Mag.Cash.MoveCommentHint"]" @bind="_moveComment" @bind:event="oninput" /></label>
+        <ErrorBanner Message="@_error" />
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-ghost" @onclick="() => _moveOpen = false">@L["Common.Cancel"]</button>
+        <button class="btn btn-primary" data-test="move-go" disabled="@(_busy || MoveAmount <= 0 || string.IsNullOrWhiteSpace(_moveComment))" @onclick="MoveAsync">@L["Common.Save"]</button>
+    </Footer>
+</Modal>
+
+<Modal Visible="_expenseOpen" VisibleChanged="v => _expenseOpen = v" Title="@L["Cash.Expense"]" Subtitle="@L["Cash.ExpenseSub"]" IconName="down">
+    <ChildContent>
+        @* R-ADMIN-DESIGN: the categories as buttons — one click instead of a list *@
+        <div class="field"><span>@L["Cash.Category"]</span>
+            <div class="opt-grid">
+                @foreach (var cat in _categories)
+                {
+                    var id = cat.Id;
+                    <button type="button" class="opt @(_categoryId == id ? "active" : null)" @onclick="() => _categoryId = id">@cat.Name</button>
+                }
+            </div>
+        </div>
+        <label class="field"><span>@L["Common.Amount"]</span><input class="input input-money" inputmode="numeric" placeholder="0" data-test="expense-amount" @bind="_expenseAmount" @bind:event="oninput" /></label>
+        @* R-CASH-17-10 (1.7): quick amounts *@
+        <div class="quick-amounts" data-test="expense-quick">
+            @foreach (var a in QuickAmounts)
+            {
+                <button type="button" class="chip @(_expenseAmount == Fmt.Money(a) ? "active" : null)" @onclick="() => _expenseAmount = Fmt.Money(a)">@Fmt.Money(a)</button>
+            }
+        </div>
+        <div class="field"><span>@L["Cash.Method"]</span><PaymentPicker @bind-Value="_expenseMethod" /></div>
+        <label class="field"><span>@L["Common.Comment"]</span><input class="input" @bind="_expenseComment" /></label>
+        <ErrorBanner Message="@_error" />
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-ghost" @onclick="() => _expenseOpen = false">@L["Common.Cancel"]</button>
+        <button class="btn btn-danger" data-test="expense-go" disabled="@(_busy || ExpenseAmount <= 0)" @onclick="AddExpenseAsync">@(ExpenseAmount > 0 ? L["Cash.AddExpense"] : L["Cash17.EnterAmount"])</button>
+    </Footer>
+</Modal>
+
+<Modal Visible="_reverse is not null" VisibleChanged="v => { if (!v) _reverse = null; }" Title="@L["Cash.Reverse"]" IconName="refresh">
+    <ChildContent>
+        @if (_reverse is { } r)
+        {
+            <p>@L["Cash.ReverseConfirm", L["Ledger." + r.Type], Fmt.Money(Math.Abs(r.TillAmount))]</p>
+            <input class="input" placeholder="@L["Cash.ReverseReason"]" @bind="_reverseComment" />
+        }
+        <ErrorBanner Message="@_error" />
+    </ChildContent>
+    <Footer>
+        <button class="btn btn-ghost" @onclick="() => _reverse = null">@L["Common.Cancel"]</button>
+        <button class="btn btn-danger" disabled="@_busy" @onclick="ReverseAsync">@L["Cash.Reverse"]</button>
+    </Footer>
+</Modal>
+
+@code {
+    private const int PageSize = 50;
+    private static readonly long[] QuickAmounts = [10_000, 20_000, 50_000, 100_000];
+
+    private ShiftDto? _shift;
+    private ShiftTotals? _totals;
+    private IReadOnlyList<LedgerRowDto> _entries = [];
+    private IReadOnlyList<ExpenseCategoryDto> _categories = [];
+    private ShiftDto? _handover;
+    private (ShiftDto Shift, ShiftTotals Totals)? _last;
+    private string _tz = "Asia/Tashkent";
+    private DateTimeOffset _now;
+    private bool _loaded, _busy, _canClose, _canExpense, _canRefund, _canMove, _expenseOpen, _moveOpen, _moveIn = true;
+    private string? _error, _notice, _expenseComment, _reverseComment, _moveComment;
+    private string _expenseAmount = "", _moveAmount = "", _query = "", _methodText = "";
+    private Guid _categoryId;
+    private PaymentMethod _expenseMethod = PaymentMethod.Cash;
+    private OpFilter _opFilter = OpFilter.All;
+    private int _take = PageSize;
+    private LedgerRowDto? _reverse;
+    private Guid _operationId = Guid.NewGuid();
+
+    private bool AnyWindow => _expenseOpen || _moveOpen || _reverse is not null;
+
+    private long ExpenseAmount => Fmt.TryParseMoney(_expenseAmount, out var a) ? a : 0;
+    private long MoveAmount => Fmt.TryParseMoney(_moveAmount, out var a) ? a : 0;
+
+    private IEnumerable<LedgerRowDto> Filtered => _entries.Where(e =>
+        (_methodText == "" || e.PaymentMethod.ToString() == _methodText) && LedgerView.Match(e, _opFilter) && Matches(e));
+
+    /// <summary>The rows on screen, each with the day line before it when the day changes (R-CASH-17-6).</summary>
+    private IEnumerable<(LedgerRowDto Row, string? Day)> Shown
+    {
+        get
+        {
+            var today = DateOnly.FromDateTime(ClubClock.ToLocal(_now, ClubClock.Zone(_tz)));
+            foreach (var (e, day) in CashView.WithDays(Filtered.Take(_take), _tz))
+            {
+                if (day is not { } d) { yield return (e, null); continue; }
+                var date = d.ToString("d MMMM", System.Globalization.CultureInfo.CurrentUICulture);
+                yield return (e, d == today ? L["Cash17.Today", date] : d == today.AddDays(-1) ? L["Cash17.Yesterday", date] : date);
+            }
+        }
+    }
+
+    private bool Matches(LedgerRowDto e) => CashView.Matches(e, _query);
+
+    private static string AmountText(LedgerRowDto e) => CashView.AmountText(e);
+    private static string AmountCss(LedgerRowDto e) => e.TillAmount < 0 ? "text-danger" : "text-ok";
+
+    private bool CanReverse(LedgerRowDto e) => _canRefund && !e.IsReversed && e.Type is LedgerType.Expense or LedgerType.CashIn or LedgerType.CashOut;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var actor = await Actors.RequireAsync();
+            _canClose = await Shifts.CanCloseOpenShiftAsync();
+            _canExpense = actor.Has(Permissions.ExpensesCreate);
+            _canRefund = actor.Has(Permissions.FinanceAdjust);
+            _canMove = actor.Has(Permissions.ShiftsOperate);
+            _tz = (await Club.GetAsync()).TimeZone;
+            _categories = await Club.ListExpenseCategoriesAsync();
+            _categoryId = _categories.FirstOrDefault()?.Id ?? Guid.Empty;
+            await LoadAsync();
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        _loaded = true;
+        Gate.Changed += OnShiftChanged;
+    }
+
+    private void OnShiftChanged() => _ = InvokeAsync(async () =>
+    {
+        try { _canClose = await Shifts.CanCloseOpenShiftAsync(); await LoadAsync(); } catch (Exception) { }
+        StateHasChanged();
+    }); // R-SIMPLE-5
+
+    public void Dispose() => Gate.Changed -= OnShiftChanged;
+
+    private async Task LoadAsync()
+    {
+        _now = Time.GetUtcNow();
+        var open = await Shifts.GetOpenWithTotalsAsync();
+        _shift = open?.Shift;
+        _totals = open?.Totals;
+        _entries = _shift is null ? [] : await Finance.ListShiftEntriesAsync(_shift.Id);
+        _handover = _shift is null ? null : await Shifts.LastHandoverAsync();
+        _last = _shift is null ? await Shifts.LastClosedWithTotalsAsync() : null;
+    }
+
+    private void OpenMove()
+    {
+        _moveOpen = true;
+        _moveIn = true;
+        _moveAmount = "";
+        _moveComment = null;
+        _error = _notice = null;
+        _operationId = Guid.NewGuid();
+    }
+
+    private void OpenExpense()
+    {
+        _expenseOpen = true;
+        _expenseAmount = "";
+        _expenseComment = null;
+        _error = _notice = null;
+        _operationId = Guid.NewGuid();
+    }
+
+    private void OpenReverse(LedgerRowDto e)
+    {
+        _error = _notice = null;
+        _reverse = e;
+        _reverseComment = null;
+    }
+
+    private Task AddExpenseAsync() => RunAsync(async () =>
+    {
+        if (!Fmt.TryParseMoney(_expenseAmount, out var amount) || amount <= 0) throw new QoraHub.Magazin.Infrastructure.DomainException(ErrorCodes.AmountInvalid);
+        await Finance.AddExpenseAsync(_operationId, _categoryId, amount, _expenseMethod, _expenseComment);
+        _expenseOpen = false;
+        _notice = L["Cash.ExpenseAdded"];
+    });
+
+    private Task MoveAsync() => RunAsync(async () =>
+    {
+        if (MoveAmount <= 0) throw new QoraHub.Magazin.Infrastructure.DomainException(ErrorCodes.AmountInvalid);
+        await Finance.MoveCashAsync(_operationId, _moveIn ? MoveAmount : -MoveAmount, _moveComment ?? "");
+        _moveOpen = false;
+        _notice = L["Settings.Saved"];
+    });
+
+    private Task ReverseAsync() => RunAsync(async () =>
+    {
+        await Finance.ReverseEntryAsync(_operationId, _reverse!.Id, _reverseComment ?? "");
+        _reverse = null;
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        _error = _notice = null;
+        try
+        {
+            await action();
+            _operationId = Guid.NewGuid();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = UiErrors.Message(L, ex, Log);
+            if (ex is QoraHub.Magazin.Infrastructure.DomainException) _operationId = Guid.NewGuid();
+        }
+        finally { _busy = false; }
+    }
+}

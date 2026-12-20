@@ -1,0 +1,75 @@
+@page "/setup"
+@layout AuthLayout
+@using QoraHub.Magazin.Modules.Clubs
+@using QoraHub.Magazin.Modules.Staff
+@inject SetupService Setup
+@inject StaffAuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>@L["Setup.Title"]</PageTitle>
+
+<h1 class="auth-title">@L["Setup.Title"]</h1>
+<p class="muted">@L["Setup.Intro"]</p>
+
+<ErrorBanner Message="@_error" />
+
+<EditForm Model="Input" FormName="setup" OnSubmit="SubmitAsync" method="post" class="form">
+    <label class="field">
+        <span>@L["Setup.ClubName"]</span>
+        <InputText @bind-Value="Input.ClubName" class="input" autocomplete="off" />
+    </label>
+    <label class="field">
+        <span>@L["Setup.OwnerName"]</span>
+        <InputText @bind-Value="Input.OwnerName" class="input" autocomplete="off" />
+    </label>
+    <label class="field">
+        <span>@L["Staff.Phone"]</span>
+        <InputText @bind-Value="Input.OwnerPhone" class="input" inputmode="tel" placeholder="90 123 45 67" autocomplete="tel" />
+    </label>
+    <label class="field">
+        <span>@L["Common.Pin6"]</span>
+        <InputText type="password" maxlength="100" @bind-Value="Input.Pin" class="input" autocomplete="new-password" />
+    </label>
+    <label class="field">
+        <span>@L["Common.PinConfirm"]</span>
+        <InputText type="password" maxlength="100" @bind-Value="Input.PinConfirmation" class="input" autocomplete="new-password" />
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">@L["Setup.Submit"]</button>
+</EditForm>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm(Name = "Input")] private SetupInput? FormInput { get; set; }
+    private SetupInput Input => FormInput ??= new();
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!HttpMethods.IsPost(HttpContext.Request.Method) && !await Setup.IsSetupRequiredAsync())
+            Nav.NavigateTo("login");
+    }
+
+    private async Task SubmitAsync()
+    {
+        try
+        {
+            var ownerId = await Setup.CreateClubAsync(Input.ClubName ?? "", Input.OwnerName ?? "", Input.Pin ?? "", Input.PinConfirmation ?? "", Input.OwnerPhone);
+            var login = await Auth.LoginAsync(ownerId, Input.Pin);
+            await QoraHubClaims.SignInAsync(HttpContext, login);
+            Nav.NavigateTo("./");
+        }
+        catch (Exception ex)
+        {
+            _error = UiErrors.Message(L, ex);
+        }
+    }
+
+    private sealed class SetupInput
+    {
+        public string? ClubName { get; set; }
+        public string? OwnerName { get; set; }
+        public string? OwnerPhone { get; set; }
+        public string? Pin { get; set; }
+        public string? PinConfirmation { get; set; }
+    }
+}

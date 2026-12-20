@@ -1,0 +1,28 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@* 0.71 R-SHOP-BARCODE: while this is on the page, a scan from a USB barcode scanner comes to OnScan (see qorahub.scanner in app.js) *@
+
+@code {
+    [Parameter, EditorRequired] public EventCallback<string> OnScan { get; set; }
+
+    private DotNetObjectReference<BarcodeScanner>? _self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _self = DotNetObjectReference.Create(this);
+        try { await JS.InvokeVoidAsync("qorahub.scanner.attach", _self); }
+        catch (JSException) { /* old app.js in the browser cache: the scanner types like a keyboard */ }
+    }
+
+    [JSInvokable]
+    public Task Scanned(string code) => OnScan.InvokeAsync(code);
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_self is null) return;
+        try { await JS.InvokeVoidAsync("qorahub.scanner.detach", _self); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { /* the page is gone */ }
+        _self.Dispose();
+    }
+}

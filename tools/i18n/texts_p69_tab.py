@@ -1,0 +1,28 @@
+# 0.69 — R-SHOP-TAB: goods on the bill of a guest's «оплата позже» session, paid together with the time
+P = {
+    "Shop.TabField": ("В счёт ПК (оплата позже)", "Kompyuter hisobiga (keyin to‘lash)"),
+    "Shop.TabNone": ("— нет, оплатить сейчас —", "— yo‘q, hozir to‘lash —"),
+    "Shop.TabHas": ("товары {0}", "mahsulotlar {0}"),
+    "Shop.TabHint": ("Гость заплатит за товар вместе со временем, когда закончит играть.",
+                     "Mehmon mahsulot uchun o‘yinni tugatganda vaqt bilan birga to‘laydi."),
+    "Shop.TabAdd": ("Добавить в счёт {0} · {1}", "{0} hisobiga qo‘shish · {1}"),
+    "Shop.TabAdded": ("Добавлено в счёт {0}: {1}. Оплатят вместе со временем.", "{0} hisobiga qo‘shildi: {1}. Vaqt bilan birga to‘lanadi."),
+    "Shop.TabMethod": ("В счёте {0}", "{0} hisobida"),
+    "Shop.TabRemove": ("Убрать из счёта", "Hisobdan olib tashlash"),
+    "Shop.TabRemoveConfirm": ("Убрать «{0}» на {1} из счёта {2}? Товар вернётся на склад, гость за него не платит.",
+                              "«{0}» ({1}) {2} hisobidan olib tashlansinmi? Mahsulot omborga qaytadi, mehmon u uchun to‘lamaydi."),
+    "Places.TabTitle": ("Товары в счёте", "Hisobdagi mahsulotlar"),
+    "Places.TabEmpty": ("Пока нет. Гость может взять колу и заплатить в конце.", "Hozircha yo‘q. Mehmon kola olib, oxirida to‘lashi mumkin."),
+    "Places.TabSplit": ("Время {0} + товары {1}", "Vaqt {0} + mahsulotlar {1}"),
+    "Places.TabAdd": ("Добавить товар в счёт", "Hisobga mahsulot qo‘shish"),
+    "Places.FinishedGoods": ("Сессия завершена: {0}. Время {1} + товары {2} = {3} сум — {4}.",
+                             "Seans yakunlandi: {0}. Vaqt {1} + mahsulotlar {2} = {3} so‘m — {4}."),
+    # 0.69.1: from the PC card's menu «⋮» and the hall map, goods are picked right in the panel
+    "PlaceAction.AddGoods": ("Добавить товар", "Mahsulot qo‘shish"),
+    "Places.GoodsLeft": ("осталось {0}", "qoldi {0}"),
+    "Places.GoodsNone": ("В магазине нет товаров. Добавьте их в «Магазин → Товары».", "Do‘konda mahsulot yo‘q. Ularni «Do‘kon → Mahsulotlar»ga qo‘shing."),
+    "Places.GoodsAdd": ("Добавить в счёт · {0}", "Hisobga qo‘shish · {0}"),
+    "Places.TabShop": ("Добавить через магазин", "Do‘kon orqali qo‘shish"),
+    "Error.tab_postpaid_only": ("В счёт можно добавить товар только гостю на «Оплате позже», пока он играет.",
+                                "Hisobga mahsulotni faqat «Keyin to‘lash»dagi mehmon o‘ynayotganida qo‘shish mumkin."),
+}

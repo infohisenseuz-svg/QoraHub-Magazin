@@ -1,0 +1,32 @@
+# 0.74 — R-PLACES-MULTI: select PCs with the mouse frame, the place's window in the middle; R-PAY-SPLIT: «Раздельная» (cash + card)
+P = {
+    "Pay.Split": ("Раздельная", "Bo‘lib to‘lash"),
+    "Split.Cash": ("Наличные — впишите сумму", "Naqd — summani yozing"),
+    "Split.Card": ("Карта — остальное", "Karta — qolgani"),
+    "Split.Sum": ("{0} наличными + {1} картой = {2}", "{0} naqd + {1} karta = {2}"),
+    "Split.TooMuch": ("Наличных больше, чем к оплате ({0}).", "Naqd to‘lanadigan summadan ko‘p ({0})."),
+    "Split.Taken": ("наличные {0} + карта {1}", "naqd {0} + karta {1}"),
+
+    "Multi.Selected": ("ПК выбрано", "ta kompyuter tanlandi"),
+    "Multi.WakeUp": ("Включить", "Yoqish"),
+    "Multi.Tariff": ("Назначить тариф", "Tarif belgilash"),
+    "Multi.Finish": ("Рассчитать", "Hisob-kitob"),
+    "Multi.Session": ("Сеанс", "Seans"),
+    "Multi.Now": ("сейчас, {0}", "hozir, {0}"),
+    "Multi.Ends": ("Конец", "Tugashi"),
+    "Multi.PayType": ("Тип оплаты", "To‘lov turi"),
+    "Multi.FinishOne": ("Рассчитать · {0}", "Hisob-kitob · {0}"),
+    "Multi.Finished": ("Выбранные ПК рассчитаны.", "Tanlangan kompyuterlar hisob-kitob qilindi."),
+    "Multi.TariffTitle": ("Назначить тариф · {0} ПК", "Tarif belgilash · {0} ta kompyuter"),
+    "Multi.FinishTitle": ("Рассчитать · {0} ПК", "Hisob-kitob · {0} ta kompyuter"),
+    "Multi.WhatCloses": ("Что закрываем", "Nima yopiladi"),
+    "Multi.Ended": ("завершён", "yakunlandi"),
+    "Multi.FinishHint": ("После «Рассчитать» сеансы на этих ПК закончатся. Уже оплаченный тариф просто завершится — денег не берём.",
+                         "«Hisob-kitob»dan keyin bu kompyuterlardagi seanslar tugaydi. Oldindan to‘langan tarif shunchaki yakunlanadi — pul olinmaydi."),
+    "Multi.HintPostpaid": ("оплата позже · {0} игры", "keyin to‘lash · {0} o‘yin"),
+    "Multi.HintGoods": ("товары {0}", "mahsulotlar {0}"),
+    "Multi.HintPerMinute": ("поминутно с баланса — уже оплачено", "balansdan daqiqalik — to‘langan"),
+    "Multi.HintPaid": ("тариф «{0}» оплачен", "«{0}» tarifi to‘langan"),
+    "Multi.FinishDone": ("Готово: {0} ПК. Взято наличными {1}, картой {2}.", "Tayyor: {0} ta kompyuter. Naqd {1}, karta {2} olindi."),
+}
+DYN = ["Pay.Split"]

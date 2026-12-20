@@ -1,0 +1,38 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@* 0.74 R-PLACES-MULTI: while this is on the page, the mouse frame over [data-band-area] selects the tiles (qorahub.band in app.js). *@
+
+@code {
+    /// <summary>The PCs inside the frame; Add = Ctrl/Shift was held (add to the selection, not replace it).</summary>
+    [Parameter, EditorRequired] public EventCallback<(IReadOnlyList<Guid> Places, bool Add)> OnBand { get; set; }
+    [Parameter, EditorRequired] public EventCallback<Guid> OnToggle { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnClear { get; set; }
+
+    private DotNetObjectReference<BandSelect>? _self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _self = DotNetObjectReference.Create(this);
+        try { await JS.InvokeVoidAsync("qorahub.band.attach", _self); }
+        catch (JSException) { /* old app.js in the browser cache: the ticks on the cards still work */ }
+    }
+
+    [JSInvokable]
+    public Task Band(string[] ids, bool add) =>
+        OnBand.InvokeAsync((ids.Select(x => Guid.TryParse(x, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList(), add));
+
+    [JSInvokable]
+    public Task Toggle(string id) => Guid.TryParse(id, out var g) ? OnToggle.InvokeAsync(g) : Task.CompletedTask;
+
+    [JSInvokable]
+    public Task Clear() => OnClear.InvokeAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_self is null) return;
+        try { await JS.InvokeVoidAsync("qorahub.band.detach", _self); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { /* the page is gone */ }
+        _self.Dispose();
+    }
+}

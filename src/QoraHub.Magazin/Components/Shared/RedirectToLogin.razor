@@ -1,0 +1,9 @@
+@inject NavigationManager Nav
+@code {
+    // 0.26: back to the page that was asked for (the owner's phone opens /m)
+    protected override void OnInitialized()
+    {
+        var path = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo(path is "/" or "/login" ? "login" : "login?back=" + Uri.EscapeDataString(path), forceLoad: true);
+    }
+}

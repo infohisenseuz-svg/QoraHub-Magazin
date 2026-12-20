@@ -1,0 +1,41 @@
+@* 0.45: time of day always as 24 hours («20:00»), whatever the language of Windows; the browser time box showed «08:00 PM» on English Windows.
+   Accepts «20:00», «20.00», «2000», «9:5». A wrong text keeps the old time and marks the box red. *@
+<input class="input time-input @(_bad ? "input-error" : null)" inputmode="numeric" maxlength="5" placeholder="20:00" autocomplete="off"
+       disabled="@Disabled" value="@Value.ToString("HH:mm")" @onchange="ChangeAsync" @attributes="Attrs" />
+
+@code {
+    [Parameter] public TimeOnly Value { get; set; }
+    [Parameter] public EventCallback<TimeOnly> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attrs { get; set; }
+    private bool _bad;
+
+    private async Task ChangeAsync(ChangeEventArgs e)
+    {
+        if (TryParse(e.Value?.ToString(), out var t))
+        {
+            _bad = false;
+            Value = t;
+            await ValueChanged.InvokeAsync(t);
+        }
+        else _bad = true;
+    }
+
+    public static bool TryParse(string? text, out TimeOnly time)
+    {
+        time = default;
+        var s = (text ?? "").Trim().Replace('.', ':').Replace(',', ':').Replace(' ', ':');
+        int h, m;
+        if (s.Contains(':'))
+        {
+            var parts = s.Split(':');
+            if (parts.Length != 2 || !int.TryParse(parts[0], out h) || !int.TryParse(parts[1] == "" ? "0" : parts[1], out m)) return false;
+        }
+        else if (s.Length is 1 or 2 && int.TryParse(s, out h)) m = 0;
+        else if (s.Length is 3 or 4 && int.TryParse(s, out var n)) { h = n / 100; m = n % 100; }
+        else return false;
+        if (h is < 0 or > 23 || m is < 0 or > 59) return false;
+        time = new TimeOnly(h, m);
+        return true;
+    }
+}

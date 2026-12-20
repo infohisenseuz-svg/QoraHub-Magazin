@@ -1,0 +1,33 @@
+@* R-SIMPLE-3 (0.94): the window «Откройте смену», shown when a money action is pressed with no shift open. *@
+@implements IDisposable
+@inject ShiftGate Gate
+
+<div class="shift-gate-host">
+<Modal Visible="@Gate.Asking" VisibleChanged="v => { if (!v) Gate.Cancel(); }" Title="@L["Gate.Title"]" Subtitle="@L["Gate.Sub"]" IconName="wallet" Width="760">
+    <div data-test="shift-gate">
+        <ShiftBanner />
+    </div>
+</Modal>
+@* R-CASH-17-9 (1.7): the window «Открыть / Закрыть смену» — here and not in the top bar, whose blur would hold a fixed window inside it *@
+<ShiftWindow @bind-Visible="_windowOpen" />
+</div>
+
+@code {
+    private bool _windowOpen;
+
+    protected override void OnInitialized()
+    {
+        Gate.AskChanged += OnAsk;
+        Gate.WindowRequested += OnWindow;
+    }
+
+    private void OnAsk() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnWindow() => _ = InvokeAsync(() => { _windowOpen = true; StateHasChanged(); });
+
+    public void Dispose()
+    {
+        Gate.AskChanged -= OnAsk;
+        Gate.WindowRequested -= OnWindow;
+    }
+}

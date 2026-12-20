@@ -1,0 +1,26 @@
+# 0.46 R-ADMIN-LIVE: «Роли и права» in the «живой» style (picture releases/design_live_22.10/roli_zhivoy.png).
+P = {
+    "Roles.Live.Sub": ("Выберите роль слева и включите, что ей можно. Владелец может всё.",
+                       "Chapdan rolni tanlang va unga nima mumkinligini yoqing. Ega hamma narsani qila oladi."),
+    "Roles.Live.ByRole": ("По ролям", "Rollar bo‘yicha"),
+    "Roles.Live.Compare": ("Сравнить все", "Hammasini solishtirish"),
+    "Roles.Live.OwnerSub": ("все права · менять нельзя", "barcha huquqlar · o‘zgartirib bo‘lmaydi"),
+    "Roles.Live.RightsOf": ("{0} из {1} прав", "{1} tadan {0} huquq"),
+    "Roles.Live.Of": ("{0} из {1}", "{1} tadan {0}"),
+    "Roles.Live.NoStaff": ("нет сотрудников", "xodimlar yo‘q"),
+    "Roles.Live.RenameShort": ("Переименовать", "Qayta nomlash"),
+    "Roles.Live.Changed": ("Изменено прав: {0}", "O‘zgargan huquqlar: {0}"),
+    "Roles.Live.TurnedOn": ("«{0}» — включено", "«{0}» — yoqildi"),
+    "Roles.Live.TurnedOff": ("«{0}» — выключено", "«{0}» — o‘chirildi"),
+    "Roles.Live.TagMoney": ("деньги", "pul"),
+    "Roles.Live.TagImportant": ("важно", "muhim"),
+    "Roles.Live.Group.places": ("Игровые места", "O‘yin joylari"),
+    "Roles.Live.Group.sessions": ("Сессии", "Seanslar"),
+    "Roles.Live.Group.clients": ("Клиенты", "Mijozlar"),
+    "Roles.Live.Group.tariffs": ("Тарифы", "Tariflar"),
+    "Roles.Live.Group.money": ("Долги и касса", "Qarzlar va kassa"),
+    "Roles.Live.Group.reports": ("Отчёты", "Hisobotlar"),
+    "Roles.Live.Group.shop": ("Магазин, игры, брони", "Do‘kon, o‘yinlar, bronlar"),
+    "Roles.Live.Group.team": ("Сотрудники и настройки", "Xodimlar va sozlamalar"),
+}
+DYN = [f"Roles.Live.Group.{g}" for g in ["places", "sessions", "clients", "tariffs", "money", "reports", "shop", "team"]]

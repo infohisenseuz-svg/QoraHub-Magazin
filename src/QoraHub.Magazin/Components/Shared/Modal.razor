@@ -1,0 +1,29 @@
+@if (Visible)
+{
+    <div class="modal-backdrop" @onclick="Close">
+        <div class="modal" style="@(Width is null ? null : $"max-width:{Width}px")" @onclick:stopPropagation="true">
+            <div class="modal-head">
+                @if (IconName is not null) { <span class="kpi-icon" style="width:30px;height:30px"><Icon Name="@IconName" /></span> }
+                <div class="grow">
+                    <div class="t">@Title</div>
+                    @if (Subtitle is not null) { <div class="muted small">@Subtitle</div> }
+                </div>
+                <button class="icon-btn" @onclick="Close"><Icon Name="x" /></button>
+            </div>
+            <div class="modal-body">@ChildContent</div>
+            @if (Footer is not null) { <div class="modal-foot">@Footer</div> }
+        </div>
+    </div>
+}
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string? IconName { get; set; }
+    [Parameter] public int? Width { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+
+    private Task Close() => VisibleChanged.InvokeAsync(false);
+}

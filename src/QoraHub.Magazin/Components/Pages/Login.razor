@@ -1,0 +1,79 @@
+@page "/login"
+@layout AuthLayout
+@using QoraHub.Magazin.Modules.Clubs
+@using QoraHub.Magazin.Modules.Staff
+@inject SetupService Setup
+@inject StaffAuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>@L["Login.Title"]</PageTitle>
+
+<h1 class="auth-title">@_clubName</h1>
+<p class="muted">@L["Login.EnterLogin"]</p>
+
+<ErrorBanner Message="@_error" />
+@* 1.15.2 R-ONE-LOGIN-TABS: someone is already signed in in this browser — a second sign-in replaces him in every tab *@
+@if (_signedIn is { } who)
+{
+    <div class="alert alert-warn" data-test="login-already">@L["OneLogin.Already", who]</div>
+}
+
+@* R-STAFF-1 (0.53): no list of the staff and no PIN pad — the phone and the password, as in the game Shell *@
+<EditForm Model="Input" FormName="login" OnSubmit="SubmitAsync" method="post" class="form">
+    <label class="field">
+        <span>@L["Login.Login"]</span>
+        <InputText @bind-Value="Input.Login" class="input" autocomplete="username" spellcheck="false" placeholder="90 123 45 67" data-test="login-name" />
+        <span class="muted small">@L["Login.LoginHint"]</span>
+    </label>
+    <label class="field">
+        <span>@L["Common.Pin"]</span>
+        <InputText type="password" maxlength="100" @bind-Value="Input.Pin" class="input" autocomplete="current-password" />
+    </label>
+    <button type="submit" class="btn btn-primary btn-block btn-lg">@L["Login.Submit"]</button>
+</EditForm>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm(Name = "Input")] private LoginInput? FormInput { get; set; }
+    private LoginInput Input => FormInput ??= new();
+    private Guid _clubId;
+    private string? _clubName;
+    private string? _error, _signedIn;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var club = await Setup.GetLocalClubAsync();
+        if (club is null) { Nav.NavigateTo("setup"); return; }
+        _clubName = club.Name;
+        _clubId = club.Id;
+        _signedIn = HttpContext.User.Identity?.IsAuthenticated == true ? HttpContext.User.Identity.Name : null;
+    }
+
+    /// <summary>0.26: only a page of this site («/m»), never another address.</summary>
+    [SupplyParameterFromQuery(Name = "back")] public string? Back { get; set; }
+    private string SafeBack => Back is { Length: > 1 } b && b[0] == '/' && b[1] != '/' && !b.Contains('\\') && !b.Contains("://") ? b : "/";
+
+    private async Task SubmitAsync()
+    {
+        try
+        {
+            // A phone on the store Wi-Fi cannot lock the seller out of the till PC
+            var ip = HttpContext.Connection.RemoteIpAddress;
+            var fromAfar = ip is null || !System.Net.IPAddress.IsLoopback(ip);
+            var login = await Auth.LoginAsync(_clubId, Input.Login, Input.Pin, fromAfar);
+            await QoraHubClaims.SignInAsync(HttpContext, login);
+            Nav.NavigateTo(login.MustChangePin ? "change-pin" : SafeBack.TrimStart('/'));
+        }
+        catch (Exception ex)
+        {
+            _error = UiErrors.Message(L, ex);
+            Input.Pin = null;
+        }
+    }
+
+    private sealed class LoginInput
+    {
+        public string? Login { get; set; }
+        public string? Pin { get; set; }
+    }
+}

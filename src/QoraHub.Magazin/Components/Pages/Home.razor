@@ -1,0 +1,80 @@
+@page "/"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ActorService Actors
+@inject ShiftService Shifts
+@inject ClubSettingsService Club
+@inject TimeProvider Time
+@inject ILogger<Home> Log
+
+<PageTitle>@L["Nav.Dashboard"]</PageTitle>
+
+@* Stage 0: a greeting, the shift and the money of the shift. Sales, stock and reports come with stages 1–5. *@
+<header class="page-header" data-test="dashboard">
+    <div>
+        <h1>@L["Home.Welcome", _name]</h1>
+        <div class="page-sub">@_storeName · @LocalNow().ToString("dddd, d MMMM", System.Globalization.CultureInfo.CurrentUICulture)</div>
+    </div>
+    <div class="page-actions">
+        @if (_canCash) { <a class="btn btn-primary" href="cash"><Icon Name="wallet" />@L["Nav.Cash"]</a> }
+    </div>
+</header>
+
+<ErrorBanner Message="@_error" />
+
+@if (_loaded)
+{
+    <div class="kpi-row live-kpis">
+        <a class="kpi accent" href="cash" data-test="kpi-shift">
+            <div class="kpi-label">@L["Mag.Home.Shift"]</div>
+            <div class="kpi-value">@(_shift is { } s ? s.Shift.OpenedByName : L["Mag.Home.ShiftClosed"].Value)</div>
+            @if (_shift is { } open)
+            {
+                <div class="kpi-sub">@L["Mag.Home.ShiftSince", Fmt.DateTime(open.Shift.OpenedAt, _tz)]</div>
+            }
+        </a>
+        @if (_shift is { Totals: { } t } sh)
+        {
+            <div class="kpi" data-test="kpi-till">
+                <div class="kpi-label">@L["Mag.Home.InTill"]</div>
+                <div class="kpi-value">@Fmt.Money(sh.Shift.OpeningCash + t.NetCash)</div>
+                <div class="kpi-sub">@L["Mag.Home.Expenses", Fmt.Money(t.Expenses)]</div>
+            </div>
+        }
+    </div>
+
+    <section class="card">
+        <h2>@L["Mag.Home.NextTitle"]</h2>
+        <p class="muted">@L["Mag.Home.NextText"]</p>
+    </section>
+}
+
+@code {
+    private (ShiftDto Shift, ShiftTotals? Totals)? _shift;
+    private string _name = "", _storeName = "", _tz = "Asia/Tashkent";
+    private string? _error;
+    private bool _canCash, _loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var actor = (await Actors.TryGetAsync()).Actor;
+            _name = actor?.DisplayName ?? "";
+            _canCash = actor?.Has(Permissions.ShiftsOperate) == true || actor?.Has(Permissions.FinanceView) == true;
+            var club = await Club.GetAsync();
+            _storeName = club.Name;
+            _tz = club.TimeZone;
+            if (_canCash)
+            {
+                var open = await Shifts.GetOpenWithTotalsAsync();
+                _shift = open is { } o ? (o.Shift, o.Totals) : null;
+            }
+            else if (await Shifts.GetOpenAsync() is { } s) _shift = (s, null);
+        }
+        catch (Exception ex) { _error = UiErrors.Message(L, ex, Log); }
+        _loaded = true;
+    }
+
+    private DateTime LocalNow() => TimeZoneInfo.ConvertTime(Time.GetUtcNow(), QoraHub.Magazin.Modules.Clubs.ClubClock.Zone(_tz)).DateTime;
+}
