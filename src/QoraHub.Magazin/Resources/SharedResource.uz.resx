@@ -676,7 +676,7 @@
   <data name="Error.out_of_stock" xml:space="preserve"><value>«{0}» mahsuloti kerakli miqdorda yo‘q.</value></data>
   <data name="Error.owner_only" xml:space="preserve"><value>Buni faqat ega qila oladi.</value></data>
   <data name="Error.package_exists" xml:space="preserve"><value>{0} versiyali paket allaqachon yuklangan.</value></data>
-  <data name="Error.package_invalid" xml:space="preserve"><value>Bu QoraHub paketi emas: manifest.json, QoraHub.Agent.exe, QoraHub.Shell.exe va QoraHub.Updater.exe bo‘lgan zip kerak.</value></data>
+  <data name="Error.package_invalid" xml:space="preserve"><value>Yuklab olingan fayl buzilgan yoki noto‘g‘ri. Keyinroq qayta urinib ko‘ring.</value></data>
   <data name="Error.package_other_zone" xml:space="preserve"><value>Mijoz paketi {1} gacha — «{0}» zonasi uchun. Shu zonadagi bo‘sh kompyuterga kiring.</value></data>
   <data name="Error.package_signature_invalid" xml:space="preserve"><value>Paket QoraHub yetkazib beruvchisi tomonidan imzolanmagan yoki shikastlangan — qabul qilinmadi.</value></data>
   <data name="Error.pairing_code_invalid" xml:space="preserve"><value>Ulanish kodi noto‘g‘ri yoki eskirgan. Yangisini yarating.</value></data>
@@ -707,9 +707,9 @@
   <data name="Error.role_name_taken" xml:space="preserve"><value>Bunday nomli rol allaqachon bor.</value></data>
   <data name="Error.sale_not_completed" xml:space="preserve"><value>Bu sotuv allaqachon bekor qilingan.</value></data>
   <data name="Error.server_offline" xml:space="preserve"><value>Server bilan aloqa yo‘q.</value></data>
-  <data name="Error.server_update_busy" xml:space="preserve"><value>Hozir mumkin emas: klubda seans ketmoqda yoki yangilanish allaqachon boshlangan.</value></data>
-  <data name="Error.server_update_no_space" xml:space="preserve"><value>Hozir mumkin emas: administrator kompyuterining diskida joy kam. Joy bo‘shating va qaytadan urinib ko‘ring.</value></data>
-  <data name="Error.server_update_not_here" xml:space="preserve"><value>Server faqat klub kompyuterida, Windows xizmati sifatida o‘rnatilganda (INSTALL.cmd) o‘zi yangilanadi.</value></data>
+  <data name="Error.server_update_busy" xml:space="preserve"><value>Yangilanish allaqachon yuklab olinmoqda.</value></data>
+  <data name="Error.server_update_no_space" xml:space="preserve"><value>Yangilash uchun diskda joy kam. Joy bo‘shating va qayta urinib ko‘ring.</value></data>
+  <data name="Error.server_update_not_here" xml:space="preserve"><value>Tugma orqali yangilash faqat dastur INSTALL.cmd orqali o‘rnatilgan do‘kon kompyuterida ishlaydi.</value></data>
   <data name="Error.session_is_postpaid" xml:space="preserve"><value>«Daqiqabay, o‘yindan keyin» seansini uzaytirib bo‘lmaydi — vaqt baribir o‘tmoqda.</value></data>
   <data name="Error.session_not_active" xml:space="preserve"><value>Seans allaqachon yakunlangan.</value></data>
   <data name="Error.setup_waiting_full" xml:space="preserve"><value>{0} ta kompyuter sozlashni kutmoqda. Ularni sozlang (kompyuterning o‘zida raqam va texnik PIN) yoki ortiqchalarini «Joylar» da o‘chiring.</value></data>
@@ -733,6 +733,7 @@
   <data name="Error.unauthenticated" xml:space="preserve"><value>Seans tugadi. Qaytadan kiring.</value></data>
   <data name="Error.unknown_permission" xml:space="preserve"><value>Noma’lum huquq.</value></data>
   <data name="Error.unsupported_for_console" xml:space="preserve"><value>Konsol uchun bu buyruq mavjud emas.</value></data>
+  <data name="Error.update_shift_open" xml:space="preserve"><value>Avval smenani yoping: yangilashda dastur qayta ishga tushadi.</value></data>
   <data name="Error.validation_failed" xml:space="preserve"><value>Kiritilgan ma’lumotlarni tekshiring.</value></data>
   <data name="Export.Amount" xml:space="preserve"><value>Summa</value></data>
   <data name="Export.Blocked" xml:space="preserve"><value>bloklangan</value></data>
@@ -1222,6 +1223,18 @@
   <data name="M1.Unit.Kilogram" xml:space="preserve"><value>Kilogramm</value></data>
   <data name="M1.Unit.Liter" xml:space="preserve"><value>Litr</value></data>
   <data name="M1.Unit.Piece" xml:space="preserve"><value>Dona</value></data>
+  <data name="M1.Update.Available" xml:space="preserve"><value>Yangi {0} versiyasi bor.</value></data>
+  <data name="M1.Update.Check" xml:space="preserve"><value>Yangilanishlarni tekshirish</value></data>
+  <data name="M1.Update.Current" xml:space="preserve"><value>Hozir {0} versiyasi o‘rnatilgan.</value></data>
+  <data name="M1.Update.Downloading" xml:space="preserve"><value>Yuklab olinmoqda…</value></data>
+  <data name="M1.Update.Go" xml:space="preserve"><value>{0} gacha yangilash</value></data>
+  <data name="M1.Update.Hint" xml:space="preserve"><value>Yangi versiyalar GitHub’da chiqadi. Dastur o‘rnatuvchini yuklab oladi, tekshiradi, bazaning zaxira nusxasini oladi va o‘zi qayta ishga tushadi. Internet faqat yuklab olish vaqtida kerak.</value></data>
+  <data name="M1.Update.LastLog" xml:space="preserve"><value>Oxirgi yangilanish jurnali</value></data>
+  <data name="M1.Update.NoRelease" xml:space="preserve"><value>GitHub’da hozircha tayyor versiyalar yo‘q.</value></data>
+  <data name="M1.Update.Started" xml:space="preserve"><value>Yangilanish boshlandi. 1–2 daqiqadan so‘ng dastur qayta ishga tushadi — kuting, sahifa o‘zi ochiladi.</value></data>
+  <data name="M1.Update.Title" xml:space="preserve"><value>Dasturni yangilash</value></data>
+  <data name="M1.Update.UpToDate" xml:space="preserve"><value>Oxirgi versiya o‘rnatilgan.</value></data>
+  <data name="M1.Update.Warn" xml:space="preserve"><value>Yangilashdan oldin smenani yoping. Dastur 1–2 daqiqa ishlamaydi, keyin sahifa o‘zi ochiladi.</value></data>
   <data name="Mag.Cash.Filter.CashMoves" xml:space="preserve"><value>Kiritish va olishlar</value></data>
   <data name="Mag.Cash.Filter.Expenses" xml:space="preserve"><value>Xarajatlar</value></data>
   <data name="Mag.Cash.Filter.Refunds" xml:space="preserve"><value>Bekor qilishlar</value></data>
@@ -1244,6 +1257,7 @@
   <data name="Mag.Settings.Section.Cash" xml:space="preserve"><value>Kassa</value></data>
   <data name="Mag.Settings.Section.Store" xml:space="preserve"><value>Do‘kon</value></data>
   <data name="Mag.Settings.Section.Telegram" xml:space="preserve"><value>Telegram</value></data>
+  <data name="Mag.Settings.Section.Update" xml:space="preserve"><value>Yangilanish</value></data>
   <data name="Mag.Settings.Sub" xml:space="preserve"><value>Do‘kon, kassa, Telegram va zaxira nusxalar</value></data>
   <data name="Mag.StoreName" xml:space="preserve"><value>Do‘kon nomi</value></data>
   <data name="Map.AllPlaced" xml:space="preserve"><value>Barcha joylar xaritada.</value></data>

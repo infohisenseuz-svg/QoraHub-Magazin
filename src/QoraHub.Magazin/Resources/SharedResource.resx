@@ -676,7 +676,7 @@
   <data name="Error.out_of_stock" xml:space="preserve"><value>Товара «{0}» нет в нужном количестве.</value></data>
   <data name="Error.owner_only" xml:space="preserve"><value>Это может сделать только владелец.</value></data>
   <data name="Error.package_exists" xml:space="preserve"><value>Пакет версии {0} уже загружен.</value></data>
-  <data name="Error.package_invalid" xml:space="preserve"><value>Это не пакет QoraHub: нужен zip с manifest.json, QoraHub.Agent.exe, QoraHub.Shell.exe и QoraHub.Updater.exe.</value></data>
+  <data name="Error.package_invalid" xml:space="preserve"><value>Скачанный файл повреждён или не тот. Попробуйте ещё раз позже.</value></data>
   <data name="Error.package_other_zone" xml:space="preserve"><value>Пакет клиента до {1} — для зоны «{0}». Войдите на свободный ПК этой зоны.</value></data>
   <data name="Error.package_signature_invalid" xml:space="preserve"><value>Пакет не подписан поставщиком QoraHub или повреждён — не принят.</value></data>
   <data name="Error.pairing_code_invalid" xml:space="preserve"><value>Код подключения неверный или устарел. Создайте новый.</value></data>
@@ -707,9 +707,9 @@
   <data name="Error.role_name_taken" xml:space="preserve"><value>Роль с таким названием уже есть.</value></data>
   <data name="Error.sale_not_completed" xml:space="preserve"><value>Эта продажа уже отменена.</value></data>
   <data name="Error.server_offline" xml:space="preserve"><value>Нет связи с сервером.</value></data>
-  <data name="Error.server_update_busy" xml:space="preserve"><value>Сейчас нельзя: в клубе идёт сессия или обновление уже запущено.</value></data>
-  <data name="Error.server_update_no_space" xml:space="preserve"><value>Сейчас нельзя: на диске компьютера администратора мало места. Освободите место и попробуйте снова.</value></data>
-  <data name="Error.server_update_not_here" xml:space="preserve"><value>Сервер обновляется сам только на компьютере клуба, где он установлен службой Windows (INSTALL.cmd).</value></data>
+  <data name="Error.server_update_busy" xml:space="preserve"><value>Обновление уже скачивается.</value></data>
+  <data name="Error.server_update_no_space" xml:space="preserve"><value>Мало места на диске для обновления. Освободите место и попробуйте снова.</value></data>
+  <data name="Error.server_update_not_here" xml:space="preserve"><value>Обновление кнопкой работает только на компьютере магазина, где программа установлена через INSTALL.cmd.</value></data>
   <data name="Error.session_is_postpaid" xml:space="preserve"><value>Сессию «поминутно, после игры» нельзя продлить — время и так идёт.</value></data>
   <data name="Error.session_not_active" xml:space="preserve"><value>Сессия уже завершена.</value></data>
   <data name="Error.setup_waiting_full" xml:space="preserve"><value>Уже {0} ПК ждут настройки. Настройте их (номер и технический PIN на самом ПК) или удалите лишние в «Места».</value></data>
@@ -733,6 +733,7 @@
   <data name="Error.unauthenticated" xml:space="preserve"><value>Сессия завершена. Войдите заново.</value></data>
   <data name="Error.unknown_permission" xml:space="preserve"><value>Неизвестное право.</value></data>
   <data name="Error.unsupported_for_console" xml:space="preserve"><value>Для консоли эта команда недоступна.</value></data>
+  <data name="Error.update_shift_open" xml:space="preserve"><value>Сначала закройте смену: при обновлении программа перезапускается.</value></data>
   <data name="Error.validation_failed" xml:space="preserve"><value>Проверьте введённые данные.</value></data>
   <data name="Export.Amount" xml:space="preserve"><value>Сумма</value></data>
   <data name="Export.Blocked" xml:space="preserve"><value>заблокирован</value></data>
@@ -1222,6 +1223,18 @@
   <data name="M1.Unit.Kilogram" xml:space="preserve"><value>Килограммы</value></data>
   <data name="M1.Unit.Liter" xml:space="preserve"><value>Литры</value></data>
   <data name="M1.Unit.Piece" xml:space="preserve"><value>Штуки</value></data>
+  <data name="M1.Update.Available" xml:space="preserve"><value>Есть новая версия {0}.</value></data>
+  <data name="M1.Update.Check" xml:space="preserve"><value>Проверить обновления</value></data>
+  <data name="M1.Update.Current" xml:space="preserve"><value>Сейчас установлена версия {0}.</value></data>
+  <data name="M1.Update.Downloading" xml:space="preserve"><value>Скачиваю…</value></data>
+  <data name="M1.Update.Go" xml:space="preserve"><value>Обновить до {0}</value></data>
+  <data name="M1.Update.Hint" xml:space="preserve"><value>Новые версии выходят на GitHub. Программа скачает установщик, проверит его, сделает резервную копию базы и перезапустится сама. Интернет нужен только на время скачивания.</value></data>
+  <data name="M1.Update.LastLog" xml:space="preserve"><value>Журнал последнего обновления</value></data>
+  <data name="M1.Update.NoRelease" xml:space="preserve"><value>На GitHub пока нет готовых версий.</value></data>
+  <data name="M1.Update.Started" xml:space="preserve"><value>Обновление запущено. Через 1–2 минуты программа перезапустится — подождите, страница откроется сама.</value></data>
+  <data name="M1.Update.Title" xml:space="preserve"><value>Обновление программы</value></data>
+  <data name="M1.Update.UpToDate" xml:space="preserve"><value>Установлена последняя версия.</value></data>
+  <data name="M1.Update.Warn" xml:space="preserve"><value>Перед обновлением закройте смену. Программа будет недоступна 1–2 минуты, потом страница откроется сама.</value></data>
   <data name="Mag.Cash.Filter.CashMoves" xml:space="preserve"><value>Внесения и изъятия</value></data>
   <data name="Mag.Cash.Filter.Expenses" xml:space="preserve"><value>Расходы</value></data>
   <data name="Mag.Cash.Filter.Refunds" xml:space="preserve"><value>Сторно</value></data>
@@ -1244,6 +1257,7 @@
   <data name="Mag.Settings.Section.Cash" xml:space="preserve"><value>Касса</value></data>
   <data name="Mag.Settings.Section.Store" xml:space="preserve"><value>Магазин</value></data>
   <data name="Mag.Settings.Section.Telegram" xml:space="preserve"><value>Telegram</value></data>
+  <data name="Mag.Settings.Section.Update" xml:space="preserve"><value>Обновление</value></data>
   <data name="Mag.Settings.Sub" xml:space="preserve"><value>Магазин, касса, Telegram и резервные копии</value></data>
   <data name="Mag.StoreName" xml:space="preserve"><value>Название магазина</value></data>
   <data name="Map.AllPlaced" xml:space="preserve"><value>Все места на карте.</value></data>

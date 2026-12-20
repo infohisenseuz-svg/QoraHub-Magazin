@@ -119,3 +119,15 @@ public class QtyTests
         Assert.Null(ProductExcelService.ParseUnit("ящик"));
     }
 }
+
+public class UpdateVersionTests
+{
+    [Theory]
+    [InlineData("0.3.0", "0.2.0", true)]
+    [InlineData("0.10.0", "0.9.1", true)]
+    [InlineData("0.2.0", "0.2.0", false)]
+    [InlineData("0.1.9", "0.2.0", false)]
+    [InlineData("bad", "0.2.0", false)]
+    public void Newer(string latest, string current, bool expected) =>
+        Assert.Equal(expected, QoraHub.Magazin.Modules.Clubs.UpdateService.IsNewer(latest, current));
+}

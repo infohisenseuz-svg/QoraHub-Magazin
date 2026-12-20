@@ -139,6 +139,28 @@ P = {
     "M1.Settings.ReceiptHint": ("Адрес, телефон, режим работы. Чек печатается на любом принтере Windows — чековом (58/80 мм) или обычном.",
                                 "Manzil, telefon, ish vaqti. Chek har qanday Windows printerida chop etiladi — chek printeri (58/80 mm) yoki oddiy."),
 
+    "Mag.Settings.Section.Update": ("Обновление", "Yangilanish"),
+    "M1.Update.Title": ("Обновление программы", "Dasturni yangilash"),
+    "M1.Update.Hint": ("Новые версии выходят на GitHub. Программа скачает установщик, проверит его, сделает резервную копию базы и перезапустится сама. Интернет нужен только на время скачивания.",
+                       "Yangi versiyalar GitHub’da chiqadi. Dastur o‘rnatuvchini yuklab oladi, tekshiradi, bazaning zaxira nusxasini oladi va o‘zi qayta ishga tushadi. Internet faqat yuklab olish vaqtida kerak."),
+    "M1.Update.Current": ("Сейчас установлена версия {0}.", "Hozir {0} versiyasi o‘rnatilgan."),
+    "M1.Update.Check": ("Проверить обновления", "Yangilanishlarni tekshirish"),
+    "M1.Update.Available": ("Есть новая версия {0}.", "Yangi {0} versiyasi bor."),
+    "M1.Update.UpToDate": ("Установлена последняя версия.", "Oxirgi versiya o‘rnatilgan."),
+    "M1.Update.NoRelease": ("На GitHub пока нет готовых версий.", "GitHub’da hozircha tayyor versiyalar yo‘q."),
+    "M1.Update.Warn": ("Перед обновлением закройте смену. Программа будет недоступна 1–2 минуты, потом страница откроется сама.",
+                       "Yangilashdan oldin smenani yoping. Dastur 1–2 daqiqa ishlamaydi, keyin sahifa o‘zi ochiladi."),
+    "M1.Update.Go": ("Обновить до {0}", "{0} gacha yangilash"),
+    "M1.Update.Downloading": ("Скачиваю…", "Yuklab olinmoqda…"),
+    "M1.Update.Started": ("Обновление запущено. Через 1–2 минуты программа перезапустится — подождите, страница откроется сама.",
+                          "Yangilanish boshlandi. 1–2 daqiqadan so‘ng dastur qayta ishga tushadi — kuting, sahifa o‘zi ochiladi."),
+    "M1.Update.LastLog": ("Журнал последнего обновления", "Oxirgi yangilanish jurnali"),
+    "Error.update_shift_open": ("Сначала закройте смену: при обновлении программа перезапускается.", "Avval smenani yoping: yangilashda dastur qayta ishga tushadi."),
+    "Error.server_update_not_here": ("Обновление кнопкой работает только на компьютере магазина, где программа установлена через INSTALL.cmd.",
+                                     "Tugma orqali yangilash faqat dastur INSTALL.cmd orqali o‘rnatilgan do‘kon kompyuterida ishlaydi."),
+    "Error.server_update_busy": ("Обновление уже скачивается.", "Yangilanish allaqachon yuklab olinmoqda."),
+    "Error.server_update_no_space": ("Мало места на диске для обновления. Освободите место и попробуйте снова.", "Yangilash uchun diskda joy kam. Joy bo‘shating va qayta urinib ko‘ring."),
+    "Error.package_invalid": ("Скачанный файл повреждён или не тот. Попробуйте ещё раз позже.", "Yuklab olingan fayl buzilgan yoki noto‘g‘ri. Keyinroq qayta urinib ko‘ring."),
     "Ledger.Sale": ("Продажа", "Sotuv"),
     "Ledger.SaleReturn": ("Возврат товара", "Mahsulot qaytarilishi"),
     "Mag.Cash.Filter.Sales": ("Продажи", "Sotuvlar"),
@@ -150,7 +172,7 @@ P = {
                              "Fayl o‘qilmadi: .xlsx kerak (20 000 qatorgacha), birinchi qatorda «Nomi» va «Narx» ustunlari."),
     "Error.return_too_much": ("По товару «{0}» нельзя вернуть больше, чем купили.", "«{0}» mahsuloti bo‘yicha sotib olinganidan ko‘p qaytarib bo‘lmaydi."),
 }
-DYN = ["M1.Unit." + u for u in ["Piece", "Kilogram", "Liter"]] \
+DYN = ["Mag.Settings.Section.Update"] + ["M1.Unit." + u for u in ["Piece", "Kilogram", "Liter"]] \
     + ["M1.Move." + k for k in ["Initial", "Sale", "Return", "Adjust"]] \
     + ["Ledger." + t for t in ["Sale", "SaleReturn"]] \
     + ["Mag.Cash.Filter." + f for f in ["Sales", "Returns"]] \

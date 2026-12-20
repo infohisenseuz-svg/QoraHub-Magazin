@@ -119,6 +119,8 @@ public static class ErrorCodes
     public const string PackageInvalid = "package_invalid";
     public const string PackageExists = "package_exists";
     /// <summary>R-SERVER-UPD (0.40): the server update cannot be started on this computer (not the Windows service) / now.</summary>
+    /// <summary>Update: close the shift first (the program restarts for 1–2 minutes).</summary>
+    public const string UpdateShiftOpen = "update_shift_open";
     public const string ServerUpdateNotHere = "server_update_not_here";
     /// <summary>R-SERVER-UPD (0.40): a session runs or a switch is going on — the server is not restarted now.</summary>
     public const string ServerUpdateBusy = "server_update_busy";

@@ -32,6 +32,12 @@ public static class ServiceRegistration
         services.AddScoped<EmployeeService>();
         services.AddScoped<RoleService>();
         services.AddScoped<ClubSettingsService>();
+        services.AddScoped<UpdateService>();
+        services.AddHttpClient(UpdateService.HttpName, c =>
+        {
+            c.Timeout = TimeSpan.FromMinutes(10);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("QoraHubMagazin-Updater");
+        });
         services.AddScoped<TelegramSettingsService>();
         services.AddScoped<ShiftService>();
         services.AddScoped<Components.Shared.ShiftGate>(); // R-SIMPLE-3/5
